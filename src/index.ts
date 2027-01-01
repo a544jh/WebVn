@@ -57,6 +57,7 @@ const shell = new AppShell(
       wiring = new AbortController()
       wireDebugPanel(player, renderer)
       wireJumpMode(editor)
+      wireJumpRefusal(editor)
       wireFullscreen(renderer)
       wireCopyPlayerLink(editor)
       wireExportZip(booted)
@@ -119,6 +120,19 @@ function wireJumpMode(editor: VnEditor): void {
     },
     { signal: wiring.signal }
   )
+}
+
+// A refused replay jump, said out loud. The gutter marker and the orange script tab are the same
+// news quietly, and an author who clicked a label in the panel is not looking at the script's
+// gutter - which is how the refusal read as "nothing happened". The message line beside the tool
+// buttons is the session's one-sentence surface, shared with Copy player link and Export ZIP, where
+// the last message wins; the boot's own clear there keeps a closed project's news out of the next
+// session. The callback dies with the editor, the way the gate's does.
+function wireJumpRefusal(editor: VnEditor): void {
+  const message = document.getElementById("vn-btn-copy-player-link-message") as HTMLSpanElement
+  editor.onJumpRefusedCallbacks.push((text) => {
+    message.textContent = text
+  })
 }
 
 // The button is page chrome rather than part of the vn, so the wiring stays here and the

@@ -167,6 +167,14 @@ export class VnEditor {
   // never asked for. Nothing else distinguishes them: the text is the same shape either way.
   public onBufferChangeCallbacks: Array<(buffer: BufferName, text: string, typed: boolean) => void> = []
 
+  // A replay jump the path cannot reach, in the wording the reason earns. The gutter marker and the
+  // orange tab say the same thing, but quietly - against the script line, while an author who clicked
+  // a label in the panel is often looking at the stage or the list, not the gutter, and the refusal
+  // read as "nothing happened". So the sentence also goes out here, for the host to say out loud:
+  // the message line beside the tool buttons is the session's one-sentence surface, and the editor
+  // does not reach for markup outside its own root. Same division as the two callbacks above.
+  public onJumpRefusedCallbacks: Array<(message: string) => void> = []
+
   // The indicator above the buffer's right corner. Owned here because it is a pixel in the tab bar;
   // driven from outside, because what it reports is a write this class knows nothing about.
   private storeStateElem: HTMLSpanElement
@@ -677,10 +685,12 @@ export class VnEditor {
         // Refused, and the player left where it was - the walk used to land short in silence, which
         // is a playhead somewhere that is not the line the author clicked. Said against the line
         // that was clicked, since that is where the author is looking, in the wording the reason
-        // earns - and repainted only if a reload moved the player.
+        // earns - out loud through the callbacks as well, because the gutter is only half of where
+        // an author looks - and repainted only if a reload moved the player.
         const message = e.reason === "loop" ? UNREACHABLE_MESSAGE : UNREACHABLE_SHORT_MESSAGE
         const location = this.player.state.commands[commandIndex].getSourceLocation()
         this.markErrors("script", [new ParserError(message, location, ErrorLevel.WARNING)])
+        this.onJumpRefusedCallbacks.forEach((cb) => cb(message))
         if (reloaded) this.renderer.render(false)
         return
       }

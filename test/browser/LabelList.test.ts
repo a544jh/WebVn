@@ -36,6 +36,18 @@ const threeLabels = `story:
   - Closing line
 `
 
+// A decision between the playhead and the label. A replay answers the decisions the recorded path
+// holds, and from a fresh boot it holds none, so the walk stops at the decision - short of the
+// label - which is the refusal `onJumpRefusedCallbacks` carries.
+const decisionBeforeLabel = `story:
+  - Opening line
+  - decision:
+    - Sure?:
+        jump: later
+  - label: later
+  - After the decision
+`
+
 const labelRows = (started: StartedEditor): HTMLElement[] =>
   [...started.labelPanelRoot.querySelectorAll(".vn-label-row")] as HTMLElement[]
 
@@ -149,5 +161,31 @@ describe("the label list", () => {
     clickGutter(started, 2)
     await settle()
     expect(labelTexts(started)).toEqual([["intro", "2"]])
+  })
+
+  it("a refused replay speaks through the message callback, with the player left where it was", async () => {
+    const started = await startEditor(manifest, decisionBeforeLabel)
+    const messages: string[] = []
+    started.editor.onJumpRefusedCallbacks.push((message) => messages.push(message))
+    expect(textBoxText(started.root)).toBe("Opening line")
+
+    // Replay mode is the default, and the recorded path answers no decisions, so the walk stops at
+    // the decision - short of the label - and the refusal says so. The gutter marker is the same
+    // news; this is the out-loud half, which is what an author looking at the panel can see.
+    await clickLabel(started, "later")
+    expect(messages).toEqual([expect.stringContaining("A replay never reaches this line")])
+    expect(textBoxText(started.root)).toBe("Opening line")
+  })
+
+  it("direct mode jumps past the decision and reports nothing", async () => {
+    const started = await startEditor(manifest, decisionBeforeLabel)
+    const messages: string[] = []
+    started.editor.onJumpRefusedCallbacks.push((message) => messages.push(message))
+    started.editor.setJumpMode("direct")
+
+    await clickLabel(started, "later")
+    expect(messages).toEqual([])
+    // A direct jump lands on the first stop at or after the label, which is the line after it.
+    expect(textBoxText(started.root)).toBe("After the decision")
   })
 })

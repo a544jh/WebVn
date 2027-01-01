@@ -71,6 +71,17 @@ a `core/` change with its own blast radius - `VnPath`, `PathStep`, `getReplayabl
 
 Recorded here so the next reader can tell this was decided rather than overlooked.
 
+## The refusal, said out loud
+
+Landed 2027-01-01, after the first test session in the dev server. A refused replay jump marked the
+script's gutter and turned its tab orange, and that is too quiet: an author who clicked a label in
+the panel is often looking at the stage or the list, not the gutter, and the refusal read as
+"nothing happened". `VnEditor.onJumpRefusedCallbacks` now carries the same sentence the gutter
+says - both wordings, picked by the reason as before - and `src/index.ts` wires it to the message
+line beside the tool buttons, the session's one-sentence surface already shared by Copy player link
+and Export ZIP. The gutter marker stays: it is the same news against the line, not a second
+vocabulary.
+
 ## One dependency worth knowing about
 
 `updateLabels` throws a bare `Error("Label x already exists in story.")` on a duplicate label

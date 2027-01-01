@@ -140,7 +140,7 @@ function wireJumpMode(editor: VnEditor): void {
 // the last message wins; the boot's own clear there keeps a closed project's news out of the next
 // session. The callback dies with the editor, the way the gate's does.
 function wireJumpRefusal(editor: VnEditor): void {
-  const message = document.getElementById("vn-btn-copy-player-link-message") as HTMLSpanElement
+  const message = document.getElementById("vn-session-message") as HTMLSpanElement
   editor.onJumpRefusedCallbacks.push((text) => {
     message.textContent = text
   })
@@ -159,7 +159,7 @@ function wireFullscreen(renderer: DomRenderer): void {
 // entry reserves that word for the archive, which carries the assets, and this button now sits
 // beside the one that is the archive - which is what turned a tidy-up into a rename.
 function wireCopyPlayerLink(editor: VnEditor): void {
-  const message = document.getElementById("vn-btn-copy-player-link-message") as HTMLSpanElement
+  const message = document.getElementById("vn-session-message") as HTMLSpanElement
   const button = document.getElementById("vn-btn-copy-player-link") as HTMLButtonElement
   face(button, "link", "Copy player link")
 
@@ -198,7 +198,7 @@ function wireCopyPlayerLink(editor: VnEditor): void {
 // this project's, and `takeProjectLock` is `ifAvailable`, so asking again would refuse us against
 // ourselves.
 function wireExportZip(session: BootedEditor): void {
-  const message = document.getElementById("vn-btn-copy-player-link-message") as HTMLSpanElement
+  const message = document.getElementById("vn-session-message") as HTMLSpanElement
   const button = document.getElementById("vn-btn-export-zip") as HTMLButtonElement
   face(button, "upload", "Export ZIP")
 

@@ -321,7 +321,7 @@ describe("updateLabels", () => {
     expect(errors).toHaveLength(1)
     expect(errors[0].message).toContain("already defined at line 2")
     expect(errors[0].location.startLine).toBe(4)
-    expect(errors[0].level).toBe(ErrorLevel.ERROR)
+    expect(errors[0].level).toBe(ErrorLevel.WARNING)
   })
 })
 

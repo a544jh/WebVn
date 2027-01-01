@@ -30,6 +30,10 @@ registerCommandHandler("label", makeZodCmdHandler(LabelCommandSchema, Label))
 // mistake and an uncaught throw out of the parser takes down the editor. The message names the
 // first definition's line, so the mark at the duplicate and the sentence beside it carry both
 // source locations between them.
+//
+// The level is WARNING, not ERROR: the story comes back playable either way, and the script tab's
+// own rule says red is a story that could not be built as written while orange is one built with
+// lines that do nothing - a second definition of a label is exactly a line that does nothing.
 export function updateLabels(state: VnPlayerState): [VnPlayerState, ParserError[]] {
   const newState = { ...state }
   // Not `{}`. A plain object answers `constructor`, `toString` and friends from its prototype, so
@@ -52,7 +56,7 @@ export function updateLabels(state: VnPlayerState): [VnPlayerState, ParserError[
           new ParserError(
             `Label ${label} is already defined at line ${firstLine}.`,
             command.getSourceLocation(),
-            ErrorLevel.ERROR
+            ErrorLevel.WARNING
           )
         )
       }

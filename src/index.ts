@@ -113,6 +113,17 @@ function refuseToLoad(reason: string, details?: unknown): void {
 }
 
 function wireJumpMode(editor: VnEditor): void {
+  // The radio is page markup and outlives any one session; the editor is minted fresh at its
+  // `replay` default on every boot. So the page's state is read into the editor here, not only
+  // listened for: a refresh in Firefox restores the checked radio before any script runs -
+  // measured, the inline script already sees the restored value - and that restoration fires no
+  // change event, so a listener-only wiring left the radio saying direct over an editor set to
+  // replay, which is the desync reported from Firefox. Back to projects and back in has the same
+  // shape within a page: a new editor meets a radio still wearing the last mode the author chose.
+  // The radio is what the author can see, so it is the one that wins.
+  const checked = document.querySelector<HTMLInputElement>('input[name="vn-jump-mode"]:checked')
+  if (checked !== null) editor.setJumpMode(checked.value as JumpMode)
+
   document.getElementById("vn-jump-mode")?.addEventListener(
     "change",
     (e) => {

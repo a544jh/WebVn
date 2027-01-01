@@ -71,6 +71,12 @@ a `core/` change with its own blast radius - `VnPath`, `PathStep`, `getReplayabl
 
 Recorded here so the next reader can tell this was decided rather than overlooked.
 
+A sync bug in the wiring found after this landed, in Firefox: the radio is page markup that outlives
+any one session, and every boot mints a fresh editor at its `replay` default, so a refresh - Firefox
+restores the checked radio before any script runs, measured - or a Back and back in left the radio
+wearing a mode the editor was not in. `wireJumpMode` now reads the radio's state into the editor at
+wiring time as well as listening for changes; the radio wins because it is what the author can see.
+
 ## The refusal, said out loud
 
 Landed 2027-01-01, after the first test session in the dev server. A refused replay jump marked the

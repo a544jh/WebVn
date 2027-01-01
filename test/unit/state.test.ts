@@ -46,6 +46,17 @@ function loadShorthand(start: VnPlayerState, shorthand: number[]): VnPlayerState
   return state
 }
 
+// The refusal reason a replay jump carries, or a failure if it went through or threw something else.
+function refusalReason(fn: () => unknown): string {
+  try {
+    fn()
+  } catch (e) {
+    if (e instanceof UnreachableCommandError) return e.reason
+    throw e
+  }
+  throw new Error("expected the replay jump to be refused")
+}
+
 // A script with a decision, both branches joining up via jump/labels.
 // Index:      0           1           2         3          4            5            6          7          8             9           10
 // Stops at "one", at "two"+decision (a Say directly before a Decision doesn't stop), then per branch.
@@ -213,10 +224,12 @@ describe("State.goToCommandByReplay", () => {
     expect(state.animatableState.text?.textNodes[0].text).toBe("fin")
   })
 
-  it("stops at a decision it has no recorded answer for", () => {
-    const [state] = State.goToCommandByReplay(9, makeState(branchingScript()), [])
-    expect(state.decision).not.toBeNull()
-    expect(state.animatableState.text?.textNodes[0].text).toBe("two")
+  // The recorded decisions run out before the walk does. Landing here used to hand back the decision
+  // state as if it had arrived - a playhead somewhere that is not the target, with no mark to say
+  // so - so the jump is refused the way a loop is, and the reason tells the editor which wording to
+  // use.
+  it("refuses a target past a decision it has no recorded answer for", () => {
+    expect(refusalReason(() => State.goToCommandByReplay(9, makeState(branchingScript()), []))).toBe("short")
   })
 
   it("returns a path that describes where it landed", () => {
@@ -238,23 +251,23 @@ describe("State.goToCommandByReplay", () => {
   // advances as if it had arrived.
   it("refuses a target behind a loop with no stop in it", () => {
     const start = makeState([say("a"), new Label(loc, "L"), new Jump(loc, "L"), say("b")])
-    expect(() => State.goToCommandByReplay(4, start, [])).toThrow(UnreachableCommandError)
+    expect(refusalReason(() => State.goToCommandByReplay(4, start, []))).toBe("loop")
   })
 
   it("refuses a target a loop with stops in it never lands on", () => {
     // ROUGH_EDGES.md's reproduction: two stops, so the index alternates and never repeats
     const start = makeState([new Label(loc, "top"), say("one"), say("two"), new Jump(loc, "top"), say("never")])
-    expect(() => State.goToCommandByReplay(5, start, [])).toThrow(UnreachableCommandError)
+    expect(refusalReason(() => State.goToCommandByReplay(5, start, []))).toBe("loop")
   })
 
   it("refuses a target behind a loop with a single stop in it", () => {
     const start = makeState([new Label(loc, "top"), say("one"), new Jump(loc, "top"), say("never")])
-    expect(() => State.goToCommandByReplay(4, start, [])).toThrow(UnreachableCommandError)
+    expect(refusalReason(() => State.goToCommandByReplay(4, start, []))).toBe("loop")
   })
 
   it("refuses a target in a story that loops before its first stop", () => {
     const start = makeState([new Label(loc, "L"), new Jump(loc, "L"), say("never")])
-    expect(() => State.goToCommandByReplay(3, start, [])).toThrow(UnreachableCommandError)
+    expect(refusalReason(() => State.goToCommandByReplay(3, start, []))).toBe("loop")
   })
 
   // A loop that comes back to the same line with a different count is going somewhere: what repeats
@@ -278,7 +291,7 @@ describe("State.goToCommandByReplay", () => {
     press(player)
     const [state, path] = [player.state, player.path]
 
-    expect(() => player.goToCommandByReplay(5)).toThrow(UnreachableCommandError)
+    expect(refusalReason(() => player.goToCommandByReplay(5))).toBe("loop")
     expect(player.state).toBe(state)
     expect(player.path).toBe(path)
   })
@@ -771,13 +784,13 @@ describe("path replay matches live play", () => {
     expect(player.path.getDecisions()).toEqual([0])
     expect(player.path.getReplayableDecisions()).toEqual([])
 
-    // "left2" at index 5, only reachable through that choice
-    player.goToCommandByReplay(6)
-
-    // with nothing it can trust, the replay stops at the decision rather than borrowing an answer
-    // and sending itself down a branch nobody picked
-    expect(player.state.decision).not.toBeNull()
-    expect(player.state.animatableState.text?.textNodes[0].text).toBe("two")
+    // "left2" at index 5, only reachable through that choice. The replay does not borrow the answer
+    // and send itself down a branch nobody picked, and it does not stop at the decision either -
+    // that is a playhead somewhere that is not the target, silently. The decisions run out before
+    // the target does, so the jump is refused and the player stays where it was.
+    const before = player.state
+    expect(refusalReason(() => player.goToCommandByReplay(6))).toBe("short")
+    expect(player.state).toBe(before)
   })
 
   it("replays a path that carries on past a direct goto", () => {

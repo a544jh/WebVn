@@ -38,12 +38,19 @@ const BUFFER_LABELS: Record<BufferName, string> = {
 // manifest is what you go to when the story needs something it does not have yet.
 const INITIAL_BUFFER: BufferName = "script"
 
-// The two things the gutter says about a loop. The first is marked on the jump when the stage shows
-// its Story error; the second on a line a replay jump was refused, because the story goes round a
-// loop before it gets there. Direct mode does not replay, so it still goes there.
+// The two things the gutter says about a loop, and the refused replay jump that follows from one.
+// The first is marked on the jump when the stage shows its Story error; the second on a line a
+// replay jump was refused. Direct mode does not replay, so it still goes there - which is why both
+// wordings end by saying so.
 const LOOP_MESSAGE = "This jump goes round a loop with nothing to stop on, so the story cannot continue"
+// Two wordings for a refused replay jump, because the two reasons are different facts even though
+// the author's next move is the same one in both: switch the radio to direct. The first is the story
+// going round a loop on the way; the second is the walk stopping short of it, which is what happens
+// once the recorded decisions run out before the story does.
 const UNREACHABLE_MESSAGE =
   "A replay never reaches this line: the story goes round a loop on the way. A direct jump still goes here"
+const UNREACHABLE_SHORT_MESSAGE =
+  "A replay never reaches this line: the replay stops short of it on the way. A direct jump still goes here"
 
 // Whether the author's project is in the store. Per project rather than per buffer: both buffers go
 // to one store, and an author thinks "is my project stored", not "is my manifest stored".
@@ -653,10 +660,13 @@ export class VnEditor {
         this.player.goToCommandByReplay(commandIndex + 1)
       } catch (e) {
         if (!(e instanceof UnreachableCommandError)) throw e
-        // Refused, and the player left where it was. Said against the line that was clicked, since
-        // that is where the author is looking - and repainted only if a reload moved the player.
+        // Refused, and the player left where it was - the walk used to land short in silence, which
+        // is a playhead somewhere that is not the line the author clicked. Said against the line
+        // that was clicked, since that is where the author is looking, in the wording the reason
+        // earns - and repainted only if a reload moved the player.
+        const message = e.reason === "loop" ? UNREACHABLE_MESSAGE : UNREACHABLE_SHORT_MESSAGE
         const location = this.player.state.commands[commandIndex].getSourceLocation()
-        this.markErrors("script", [new ParserError(UNREACHABLE_MESSAGE, location, ErrorLevel.WARNING)])
+        this.markErrors("script", [new ParserError(message, location, ErrorLevel.WARNING)])
         if (reloaded) this.renderer.render(false)
         return
       }

@@ -211,12 +211,24 @@ export class IncompatibleSaveError extends Error {
   }
 }
 
-// A replay jump that cannot reach its target by replaying from the beginning, because the story goes
-// round a loop on the way there. The jump is refused, so the player stays where it was.
+// A replay jump that cannot reach its target by replaying from the beginning. Two ways: the story
+// goes round a loop on the way there ("loop"), or the walk stops short of it - the recorded decisions
+// run out before the story does, which for a target past them is a playthrough that never passes the
+// line ("short"). The jump is refused either way, so the player stays where it was. The error carries
+// the reason because the editor says the two in different words.
+export type ReplayRefusal = "loop" | "short"
+
 export class UnreachableCommandError extends Error {
-  constructor(cmdIndex: number) {
-    super(`Command ${cmdIndex} is not reached by replaying: the story loops on the way there`)
+  public readonly reason: ReplayRefusal
+
+  constructor(cmdIndex: number, reason: ReplayRefusal) {
+    super(
+      reason === "loop"
+        ? `Command ${cmdIndex} is not reached by replaying: the story loops on the way there`
+        : `Command ${cmdIndex} is not reached by replaying: the replay stops short of it`
+    )
     this.name = "UnreachableCommandError"
+    this.reason = reason
   }
 }
 
@@ -340,7 +352,7 @@ function goToCommandByReplay(
   try {
     return replayToCommand(cmdIndex, startingState, decisions)
   } catch (e) {
-    if (e instanceof EndlessLoopError) throw new UnreachableCommandError(cmdIndex)
+    if (e instanceof EndlessLoopError) throw new UnreachableCommandError(cmdIndex, "loop")
     throw e
   }
 }
@@ -367,17 +379,17 @@ function replayToCommand(cmdIndex: number, startingState: VnPlayerState, decisio
   let visited = new Set<string>()
   while (state.commandIndex < cmdIndex) {
     if (state.decision !== null) {
-      // no recorded answer for this one, so this is as far as the decisions can take us. Landing
-      // here beats throwing the way MakeDecision.perform does: that replays a path which is broken
-      // if it diverges, while this is speculative reuse, and the position marker shows the author
-      // where it stopped.
-      if (nextDecision >= decisions.length) break
+      // No recorded answer for this one: the decisions cannot take us any further, and the target is
+      // somewhere they do not reach. Refused the way a loop is, rather than landed on: the walk used
+      // to stop here and hand back the decision state as if it had arrived, which puts the playhead
+      // somewhere that is not the line the author clicked, with no mark to say so.
+      if (nextDecision >= decisions.length) throw new UnreachableCommandError(cmdIndex, "short")
       const id = decisions[nextDecision++]
       const decided = makeDecision(id, state)
       // Should not happen: getReplayableDecisions hands over only the decisions made before the
       // first direct jump, which a replay from the same starting state meets in the same order. If
-      // some future path shape gets one through anyway, stop rather than trust a mismatched answer.
-      if (decided === state) break
+      // some future path shape gets one through anyway, refuse rather than trust a mismatched answer.
+      if (decided === state) throw new UnreachableCommandError(cmdIndex, "short")
       path = path.makeDecision(id)
       // the run from the decision to the next stop is automatic, not a recorded advance
       state = advanceUntilStop(decided)
@@ -389,9 +401,9 @@ function replayToCommand(cmdIndex: number, startingState: VnPlayerState, decisio
     const before = state
     state = advanceUntilStop(state)
     // the story has nowhere left to go: the target is somewhere this playthrough does not pass
-    if (!appliedAny(before, state)) break
+    if (!appliedAny(before, state)) throw new UnreachableCommandError(cmdIndex, "short")
     path = path.advance()
-    if (visited.has(position(state)) || ++steps > LOOP_LIMIT) throw new UnreachableCommandError(cmdIndex)
+    if (visited.has(position(state)) || ++steps > LOOP_LIMIT) throw new UnreachableCommandError(cmdIndex, "loop")
   }
 
   return [state, path]

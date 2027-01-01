@@ -10,6 +10,7 @@ import { seedState, VnManifest } from "../../src/core/manifest"
 import { AssetPanel } from "../../src/editor/assetPanel"
 import { AssetResolver, RelativePathResolver } from "../../src/assetLoaders/AssetResolver"
 import { VnEditor } from "../../src/editor/editor"
+import { LabelPanel } from "../../src/editor/labelPanel"
 import { bootEditor, RefusedBoot } from "../../src/editorBoot"
 import { ProjectLock } from "../../src/storage/projectLock"
 import { ProjectStoring } from "../../src/storage/ProjectStoring"
@@ -199,10 +200,13 @@ export interface StartedEditor {
   editorRoot: HTMLDivElement
   // The asset panel's root, so a suite reads the column the way the session draws it.
   panelRoot: HTMLElement
+  // The label panel's root, under it in the same column, for the same reason.
+  labelPanelRoot: HTMLElement
   player: VnPlayer
   renderer: DomRenderer
   editor: VnEditor
   assetPanel: AssetPanel
+  labelPanel: LabelPanel
 }
 
 // A root for the editor's own markup, beside the vn root createVnRoot mints.
@@ -212,23 +216,26 @@ const createEditorRoot = (): HTMLDivElement => {
   return editorRoot
 }
 
-// And one for the asset panel. It carries the id src/index.html gives it, because the two rules that
-// put the panel in its column are `#vn-asset-panel`'s in chrome.css - the same reason createVnRoot
-// names the stage `vn-div`.
+// And one for the column, holding both panels. They carry the ids src/index.html gives them,
+// because the rules that put them in the column are `#vn-asset-panel`'s and `#vn-label-panel`'s in
+// chrome.css - the same reason createVnRoot names the stage `vn-div`.
 //
-// **Inside a `#vn-session-column`, which is the other half of the same argument.** Those two rules
-// are `flex: 1; min-height: 0`, and both of them mean nothing outside a flex column with a height -
-// mounted straight onto `body` the panel was as tall as its content, so no suite could see whether
-// the list scrolls or whether the panel stays the height of the scene. The column's own rule is what
-// supplies the height, so no stage is needed here to get it.
-const createPanelRoot = (): HTMLElement => {
+// **Inside a `#vn-session-column`, which is the other half of the same argument.** Those rules are
+// `flex: 1; min-height: 0` for one and `flex: none; height: 240px` for the other, and they mean
+// nothing outside a flex column with a height - mounted straight onto `body` the panels were as
+// tall as their content, so no suite could see whether a list scrolls or whether the panels stay
+// the height of the scene. The column's own rule is what supplies the height, so no stage is needed
+// here to get it.
+const createPanelRoot = (): { assetPanelRoot: HTMLElement; labelPanelRoot: HTMLElement } => {
   const column = document.createElement("div")
   column.id = "vn-session-column"
-  const panelRoot = document.createElement("div")
-  panelRoot.id = "vn-asset-panel"
-  column.appendChild(panelRoot)
+  const assetPanelRoot = document.createElement("div")
+  assetPanelRoot.id = "vn-asset-panel"
+  const labelPanelRoot = document.createElement("div")
+  labelPanelRoot.id = "vn-label-panel"
+  column.append(assetPanelRoot, labelPanelRoot)
   document.body.appendChild(column)
-  return panelRoot
+  return { assetPanelRoot, labelPanelRoot }
 }
 
 // The resolver a store-less editor suite gets. The editor's own reads out of OPFS and the player's
@@ -261,7 +268,7 @@ export const startEditor = async (
 ): Promise<StartedEditor> => {
   const root = createVnRoot()
   const editorRoot = createEditorRoot()
-  const panelRoot = createPanelRoot()
+  const { assetPanelRoot: panelRoot, labelPanelRoot } = createPanelRoot()
 
   const [manifest, errors] = YamlParser.parseManifest(manifestText)
   expect(errors).toEqual([])
@@ -309,10 +316,12 @@ export const startEditor = async (
     },
   })
 
+  const labelPanel = new LabelPanel(labelPanelRoot, { player, editor, renderer })
+
   const firstStop = nextStop(renderer, player)
   await editor.loadProject(manifestText, script)
   await firstStop
-  return { root, editorRoot, panelRoot, player, renderer, editor, assetPanel }
+  return { root, editorRoot, panelRoot, labelPanelRoot, player, renderer, editor, assetPanel, labelPanel }
 }
 
 // The other way in: boot the editor out of the OPFS project store, which is what src/index.ts does.
@@ -366,9 +375,12 @@ export const bootStoredEditor = async (directory: string): Promise<StartedStored
 
   const root = createVnRoot()
   const editorRoot = createEditorRoot()
-  const panelRoot = createPanelRoot()
+  const { assetPanelRoot: panelRoot, labelPanelRoot } = createPanelRoot()
 
-  const booted = await bootEditor({ vnDiv: root, vnEditorDiv: editorRoot, vnAssetPanelDiv: panelRoot }, directory)
+  const booted = await bootEditor(
+    { vnDiv: root, vnEditorDiv: editorRoot, vnAssetPanelDiv: panelRoot, vnLabelPanelDiv: labelPanelRoot },
+    directory
+  )
   if (booted.kind === "refused") return booted
   heldLock = booted.lock
   heldStorer = booted.storing
@@ -382,10 +394,12 @@ export const bootStoredEditor = async (directory: string): Promise<StartedStored
     root,
     editorRoot,
     panelRoot,
+    labelPanelRoot,
     player: booted.player,
     renderer: booted.renderer,
     editor: booted.editor,
     assetPanel: booted.assetPanel,
+    labelPanel: booted.labelPanel,
     directory: booted.directory,
     storing: booted.storing,
     lock: booted.lock,

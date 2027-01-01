@@ -157,6 +157,7 @@ let elements: {
   vnDiv: HTMLDivElement
   vnEditorDiv: HTMLDivElement
   vnAssetPanelDiv: HTMLDivElement
+  vnLabelPanelDiv: HTMLDivElement
 }
 let shell: AppShell | null = null
 // The address bar this shell writes to, so a rename can be asked what it did with it.
@@ -180,9 +181,10 @@ const mountPage = (): void => {
   vnDiv.style.height = `${SCENE_HEIGHT}px`
   const vnEditorDiv = document.createElement("div")
   const vnAssetPanelDiv = document.createElement("div")
-  sessionDiv.append(vnDiv, vnEditorDiv, vnAssetPanelDiv)
+  const vnLabelPanelDiv = document.createElement("div")
+  sessionDiv.append(vnDiv, vnEditorDiv, vnAssetPanelDiv, vnLabelPanelDiv)
   document.body.append(pickerDiv, sessionDiv)
-  elements = { pickerDiv, sessionDiv, vnDiv, vnEditorDiv, vnAssetPanelDiv }
+  elements = { pickerDiv, sessionDiv, vnDiv, vnEditorDiv, vnAssetPanelDiv, vnLabelPanelDiv }
 }
 
 const openShell = async (directory: string): Promise<AppShell> => {

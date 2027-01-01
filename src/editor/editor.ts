@@ -633,6 +633,20 @@ export class VnEditor {
     this.onManifestStateChangeCallbacks.forEach((cb) => cb())
   }
 
+  // The label list's click handler, and the reason it lives here rather than in the panel: the panel
+  // should name a label, not a position, and `state.labels` is the map that turns one into the
+  // other. Resolved against the map the last parse built - the list is as fresh as the last parse,
+  // so a name it does not hold is a name the list never offered, and there is nothing to do. The
+  // line then goes through `goToLine` like any other click: a dirty buffer is reloaded first, and
+  // the jump-mode radio is honoured, replay included - a replay that cannot reach the label refuses
+  // against the line the label is on, with the player left where it was.
+  public goToLabel(name: string): void {
+    const index = this.player.state.labels[name]
+    if (index === undefined) return
+    const location = this.player.state.commands[index].getSourceLocation()
+    this.goToLine(location.startLine)
+  }
+
   private goToLine(line: number) {
     // Reloading rather than loading keeps the choices made so far, so the replay jump below still
     // has decisions to follow. They are truncated to what still replays, because this method does

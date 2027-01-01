@@ -123,6 +123,20 @@ textarea {
   display: flex;
 }
 
+/* The element LabelPanel draws into, under the asset panel - the column's second panel, and the
+   fixed one. **240px is a judgment call**: the design canvas `.scratch/label-list/` would have
+   drawn against is not reachable, and the ticket only says the label list lands as a fixed height
+   beside the asset panel's remaining one. 240px keeps the asset panel a usable 468px out of the
+   column's 720px (12px of gap between) and fits a dozen-odd labels before the list scrolls, which
+   is about the length of a script's worth of `label:` lines. The same reasoning as the 720px above:
+   a literal, because `--vn-*` is the stage's namespace. */
+#vn-label-panel {
+  flex: none;
+  height: 240px;
+  min-height: 0;
+  display: flex;
+}
+
 /* Under the stage rather than under the whole session row, which is where the design canvas puts it:
    the buffers line up with the scene and the column stands clear of them. */
 #vn-editor {

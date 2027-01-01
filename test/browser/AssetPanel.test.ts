@@ -176,9 +176,9 @@ describe("the asset panel", () => {
   // rely on `align-items: stretch` in the row to bound it, and stretch takes the *largest* item, so
   // a list past the panel's height pushed the panel down the page and nothing ever overflowed.
   //
-  // The column is 720px with a 12px gap and a 240px label panel under it, so the asset panel is the
-  // remaining 468px - no longer level with the bottom of the scene, but still bounded by the column
-  // rather than by its content, which is the thing this test is about.
+  // The column is 720px with a 12px gap and the canvas's 188px label panel under it, so the asset
+  // panel is the remaining 520px - no longer level with the bottom of the scene, but still bounded
+  // by the column rather than by its content, which is the thing this test is about.
   //
   // Asserted on the offsets rather than on viewport rects, because a scroll container is exactly the
   // thing that makes the two disagree.
@@ -193,7 +193,7 @@ describe("the asset panel", () => {
     const list = started.panelRoot.querySelector(".vn-asset-list") as HTMLElement
 
     expect(rowKeys(started).length).toBeGreaterThan(80)
-    expect(panel.offsetHeight).toBe(468)
+    expect(panel.offsetHeight).toBe(520)
     // The list is what has more in it than fits, and the panel is not: a footer scrolled off the
     // bottom would be the same overflow in the wrong element.
     expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
@@ -201,7 +201,7 @@ describe("the asset panel", () => {
     // The Add asset button is still on screen, which is the point of the footer being outside the
     // scroll container.
     const add = started.panelRoot.querySelector(".vn-asset-add") as HTMLElement
-    expect(add.offsetTop + add.offsetHeight).toBeLessThanOrEqual(panel.offsetTop + 468)
+    expect(add.offsetTop + add.offsetHeight).toBeLessThanOrEqual(panel.offsetTop + 520)
   })
 
   it("draws nothing once it is stopped, whatever the editor goes on reporting", async () => {

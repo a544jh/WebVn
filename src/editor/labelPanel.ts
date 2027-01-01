@@ -123,8 +123,8 @@ export class LabelPanel {
 
   // A row is a button, because the click is the whole row's action - unlike an asset row, whose
   // controls are separate elements beside it. The name leads in the chrome's monospace (a label is
-  // an identifier the script writes) and the line trails it muted, the way the asset row trails a
-  // filename.
+  // an identifier the script writes) and the line trails it muted, as "line N" - the canvas's own
+  // wording, which says what the number is where the asset rows' bare counts do not.
   private row(name: string, line: number, current: boolean): HTMLElement {
     const row = element("button", "vn-label-row")
     row.type = "button"
@@ -133,7 +133,7 @@ export class LabelPanel {
     // One fact about where the playhead is, so it spends no status colour - see labelPanel.css.
     if (current) row.classList.add("vn-label-current")
     row.appendChild(text("span", "vn-label-name", name))
-    row.appendChild(text("span", "vn-label-line", String(line)))
+    row.appendChild(text("span", "vn-label-line", `line ${line}`))
     row.addEventListener("click", () => this.deps.editor.goToLabel(name), { signal: this.listeners.signal })
     return row
   }

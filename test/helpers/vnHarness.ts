@@ -221,7 +221,7 @@ const createEditorRoot = (): HTMLDivElement => {
 // chrome.css - the same reason createVnRoot names the stage `vn-div`.
 //
 // **Inside a `#vn-session-column`, which is the other half of the same argument.** Those rules are
-// `flex: 1; min-height: 0` for one and `flex: none; height: 240px` for the other, and they mean
+// `flex: 1; min-height: 0` for one and `flex: none; height: 188px` for the other, and they mean
 // nothing outside a flex column with a height - mounted straight onto `body` the panels were as
 // tall as their content, so no suite could see whether a list scrolls or whether the panels stay
 // the height of the scene. The column's own rule is what supplies the height, so no stage is needed

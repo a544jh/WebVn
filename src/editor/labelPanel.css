@@ -1,7 +1,12 @@
-/* The label panel's own pixels. The design canvas `.scratch/label-list/` would have drawn against
-   is not reachable, so the shell is the asset panel's - an #eee title strip over a bordered white
-   box - and the rows follow `.vn-asset-row`'s lead: a name, then a muted line number trailing it.
-   Read assetPanel.css's header first; the colour vocabulary it states is the one this obeys.
+/* The label panel's own pixels. The design canvas was not reachable when this landed, so the shell
+   was the asset panel's - an #eee title strip over a bordered white box - and the rows followed
+   `.vn-asset-row`'s lead. The canvas arrived after (the published WebVn.html, which draws the panel
+   in all twenty editor artboards) and its pixels are adopted: the 188px panel height in chrome.css,
+   the row's 7px left padding, the "line N" trailing at 11px, and the current row's 700 weight. One
+   thing the canvas draws and this keeps anyway: the current row's quiet fill - decided 2027-01-01,
+   over the ticket's own "rule and weight over a quiet fill", because the fill is what makes the
+   current label findable in a long list. Read assetPanel.css's header first; the colour vocabulary
+   it states is the one this obeys.
 
    Its font and its tokens come from src/chrome/. The one colour decision worth stating: **the
    current label spends no status colour.** It is one fact about where the playhead is, not news,
@@ -55,7 +60,9 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 3px 10px;
+  /* The canvas's own padding: 7px on the left so the 3px border brings the text to 10px from the
+     edge, symmetric with the right. */
+  padding: 3px 10px 3px 7px;
   font-family: inherit;
   font-size: 13px;
   text-align: left;
@@ -86,17 +93,19 @@
 .vn-label-line {
   margin-left: auto;
   flex: none;
-  font-size: 12px;
+  font-size: 11px;
   color: #555;
 }
 
-/* A rule and weight over a quiet fill. The fill is the playhead's blue diluted - the same hue the
-   rule is, so the row reads as "where the blue is" rather than as a second signal - and the hover
-   darkens it a step instead of falling back to grey, which would read as leaving the section. */
+/* A rule and weight over a quiet fill. The canvas draws the rule and the 700 weight and no fill;
+   the fill is kept anyway (decided 2027-01-01) - it is what makes the current label findable in a
+   long list, and it is the playhead's blue diluted, the same hue the rule is, so the row reads as
+   "where the blue is" rather than as a second signal. The hover darkens it a step instead of
+   falling back to grey, which would read as leaving the section. */
 .vn-label-current {
   border-left-color: var(--vn-editor-marker-position);
   background: #e8f0fe;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .vn-label-current:hover {

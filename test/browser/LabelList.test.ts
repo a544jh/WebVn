@@ -76,9 +76,9 @@ describe("the label list", () => {
   it("lists every label with the line it is on", async () => {
     const started = await startEditor(manifest, threeLabels)
     expect(labelTexts(started)).toEqual([
-      ["intro", "2"],
-      ["middle", "4"],
-      ["end", "6"],
+      ["intro", "line 2"],
+      ["middle", "line 4"],
+      ["end", "line 6"],
     ])
   })
 
@@ -118,7 +118,7 @@ describe("the label list", () => {
   - After it
 `
     )
-    expect(labelTexts(started)).toEqual([["deep", "3"]])
+    expect(labelTexts(started)).toEqual([["deep", "line 3"]])
     expect(currentLabel(started)).toBe(null)
 
     await advanceVn(started)
@@ -160,7 +160,7 @@ describe("the label list", () => {
     // redraws off the new parse.
     clickGutter(started, 2)
     await settle()
-    expect(labelTexts(started)).toEqual([["intro", "2"]])
+    expect(labelTexts(started)).toEqual([["intro", "line 2"]])
   })
 
   it("a refused replay speaks through the message callback, with the player left where it was", async () => {

@@ -77,6 +77,20 @@ restores the checked radio before any script runs, measured - or a Back and back
 wearing a mode the editor was not in. `wireJumpMode` now reads the radio's state into the editor at
 wiring time as well as listening for changes; the radio wins because it is what the author can see.
 
+## The canvas arrived, and its pixels are adopted except one
+
+Landed 2027-01-01. The design canvas was unreachable when this ticket shipped - the header of
+labelPanel.css says so, and `#vn-label-panel`'s 240px was flagged in chrome.css as a judgment call
+taken without it. The canvas has now arrived (the published WebVn.html, which draws the panel in all
+twenty editor artboards, consistently) and its pixels are adopted: the 188px panel height, the row's
+`3px 10px 3px 7px` padding, the trailing `line N` at 11px in place of a bare count at 12px, and the
+current row's 700 weight. Two things the canvas says and this keeps its own way: the current row
+keeps its quiet fill (the canvas draws rule + weight only; the fill is what makes the current label
+findable in a long list - decided with the designer 2027-01-01), and the list stays scrollable
+rather than the canvas's `overflow: hidden`, which is static-drawing tidiness a real list cannot
+have. Everything else the canvas drew - column widths, the tool row, the badge, the tab colours -
+the panel already matched.
+
 ## The refusal, said out loud
 
 Landed 2027-01-01, after the first test session in the dev server. A refused replay jump marked the

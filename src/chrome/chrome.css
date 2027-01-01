@@ -124,15 +124,15 @@ textarea {
 }
 
 /* The element LabelPanel draws into, under the asset panel - the column's second panel, and the
-   fixed one. **240px is a judgment call**: the design canvas `.scratch/label-list/` would have
-   drawn against is not reachable, and the ticket only says the label list lands as a fixed height
-   beside the asset panel's remaining one. 240px keeps the asset panel a usable 468px out of the
-   column's 720px (12px of gap between) and fits a dozen-odd labels before the list scrolls, which
-   is about the length of a script's worth of `label:` lines. The same reasoning as the 720px above:
-   a literal, because `--vn-*` is the stage's namespace. */
+   fixed one. **188px is the design canvas's number**, drawn the same way in all twenty editor
+   artboards, and it lands when the canvas arrived: it keeps the asset panel the 520px the canvas
+   draws out of the column's 720px (12px of gap between), and the label list scrolls inside it -
+   about five labels before the scroll, which is what the canvas drew. The 240px this replaces was
+   a judgment call taken while the canvas was unreachable. The same reasoning as the 720px above: a
+   literal, because `--vn-*` is the stage's namespace. */
 #vn-label-panel {
   flex: none;
-  height: 240px;
+  height: 188px;
   min-height: 0;
   display: flex;
 }

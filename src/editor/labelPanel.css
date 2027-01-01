@@ -14,9 +14,16 @@
    gutter paints on the same line - and none of the three status colours is spent on it. */
 
 /* The host's place in the column - the fixed height beside `#vn-asset-panel`'s `flex: 1` - is
-   `#vn-label-panel`'s rule in chrome.css. Everything the panel draws lives here. */
+   `#vn-label-panel`'s rule in chrome.css. Everything the panel draws lives here.
+
+   `min-width: 0` is the horizontal half of the same argument `#vn-session-column`'s height wins: a
+   flex item's automatic minimum size is its min-content width, and a label name is a nowrap string
+   whose min-content is its full width - so a long name grew the panel past the column's 280px and
+   the row's own ellipsis never had a constrained width to truncate at (measured 579px, reported
+   2027-01-02). */
 .vn-label-panel {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;

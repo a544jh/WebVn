@@ -163,6 +163,23 @@ describe("the label list", () => {
     expect(labelTexts(started)).toEqual([["intro", "line 2"]])
   })
 
+  it("a long label name truncates instead of stretching the panel past the column", async () => {
+    const started = await startEditor(
+      manifest,
+      `story:
+  - label: a-label-name-long-enough-to-push-a-280px-column-wider-than-the-stage
+  - Opening line
+`
+    )
+    // The row's own ellipsis only works if every ancestor up to the fixed 280px column constrains
+    // the width: a flex item's automatic minimum size is its min-content width unless `min-width: 0`
+    // says otherwise, and a long name is exactly the min-content that grows the panel sideways.
+    const panel = started.labelPanelRoot.querySelector<HTMLElement>(".vn-label-panel")
+    expect(panel?.getBoundingClientRect().width).toBeLessThanOrEqual(280)
+    const name = started.labelPanelRoot.querySelector<HTMLElement>(".vn-label-name")
+    expect(name?.scrollWidth).toBeGreaterThan(name?.clientWidth ?? 0)
+  })
+
   it("a refused replay speaks through the message callback, with the player left where it was", async () => {
     const started = await startEditor(manifest, decisionBeforeLabel)
     const messages: string[] = []

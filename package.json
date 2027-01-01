@@ -16,7 +16,7 @@
     "test:watch": "vitest --project unit --project browser",
     "typecheck": "tsc --noEmit",
     "lint": "eslint '**/*.{ts,mts}'",
-    "prettier": "prettier -c '**/*.{ts,mts}'"
+    "prettier": "prettier -c '**/*.{ts,mts,css}'"
   },
   "author": "",
   "license": "ISC",

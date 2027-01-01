@@ -102,3 +102,20 @@ story:
     expect(errors[0].location.startLine).toBe(5)
   })
 })
+
+// The map is built with Object.create(null) for this: a plain `{}` answers `constructor` from its
+// prototype, which would read as an already-defined label and throw out of the parser.
+describe("YamlParser labels named after Object.prototype members", () => {
+  it("treats them as ordinary names", () => {
+    const [state, errors] = parse(`
+story:
+  - label: constructor
+  - first
+  - label: toString
+  - second
+`)
+    expect(errors).toEqual([])
+    expect(state.labels["constructor"]).toBe(0)
+    expect(state.labels["toString"]).toBe(2)
+  })
+})

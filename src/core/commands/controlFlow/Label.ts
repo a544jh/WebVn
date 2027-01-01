@@ -32,7 +32,13 @@ registerCommandHandler("label", makeZodCmdHandler(LabelCommandSchema, Label))
 // source locations between them.
 export function updateLabels(state: VnPlayerState): [VnPlayerState, ParserError[]] {
   const newState = { ...state }
-  const labels: Record<string, number> = {}
+  // Not `{}`. A plain object answers `constructor`, `toString` and friends from its prototype, so
+  // a label named after one of those would find the prototype's member at the duplicate check
+  // below, read as already defined, and hand that function to `commands[...]` - throwing a
+  // TypeError out of the parser, the exact failure this function was rewritten to never do. The
+  // map is read at state.ts's jumpLabel lookup and `VnEditor.goToLabel` too; both are hardened by
+  // this one line.
+  const labels: Record<string, number> = Object.create(null)
   const errors: ParserError[] = []
   state.commands.forEach((command, index) => {
     if (command instanceof Label) {

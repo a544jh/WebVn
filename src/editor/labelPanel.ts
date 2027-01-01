@@ -1,5 +1,6 @@
 import { Renderer } from "../Renderer"
 import { VnPlayer } from "../core/player"
+import { element, text } from "./domHelpers"
 import { VnEditor } from "./editor"
 import "./labelPanel.css"
 
@@ -137,20 +138,4 @@ export class LabelPanel {
     row.addEventListener("click", () => this.deps.editor.goToLabel(name), { signal: this.listeners.signal })
     return row
   }
-}
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string): HTMLElementTagNameMap[K] {
-  const elem = document.createElement(tag)
-  if (className !== "") elem.classList.add(className)
-  return elem
-}
-
-function text<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  content: string
-): HTMLElementTagNameMap[K] {
-  const elem = element(tag, className)
-  elem.textContent = content
-  return elem
 }

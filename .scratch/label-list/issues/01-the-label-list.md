@@ -47,6 +47,11 @@ and none of the three status colours is spent on it.
 Before the first label there is no current label and nothing is marked. That is a real state - a
 story whose first label is at line 31 spends its opening in it - and not an error.
 
+Amended 2027-01-01, as landed: the rule is the last label *before* `commandIndex`, not at-or-before
+it as the first paragraph says. At a stop the field points at the next command, so a label sitting
+exactly at `commandIndex` is one the story is about to pass through, not one it is inside
+(`aa710e5`); `currentLabel()`'s comment keeps the reasoning.
+
 ## What the list is, and is not
 
 **It is as fresh as the last parse.** It says what the preview is running, not what the buffer says.
@@ -70,6 +75,12 @@ a `core/` change with its own blast radius - `VnPath`, `PathStep`, `getReplayabl
 `goToCommandByReplay` - and it wants its own ticket outside this tranche.
 
 Recorded here so the next reader can tell this was decided rather than overlooked.
+
+Amended: the silence was settled the same day, in `b3d0e03` - a replay jump that stops short of its
+label now refuses with `UnreachableCommandError` (reason `short`) instead of landing somewhere that
+is not it, and `1645035` says the refusal out loud in the message line beside the tools. What
+remains open is the part this section always kept: a `GoToLabel` action recorded on `VnPath`, still
+its own ticket outside this tranche.
 
 A sync bug in the wiring found after this landed, in Firefox: the radio is page markup that outlives
 any one session, and every boot mints a fresh editor at its `replay` default, so a refresh - Firefox
@@ -110,6 +121,10 @@ vocabulary.
 *"worth doing now regardless of whether any of this is built"*. Not a blocker - a duplicate label
 takes the whole parse down today, so the list is never asked to draw one - but the fix belongs
 before anything else leans on that map.
+
+Landed: `d8dd0cb` turned the throw into the returned `ParserError` - first definition wins, the
+duplicate reports at its own line. The level is WARNING (`d712323`): the story comes back playable
+either way, and the script tab's rule says orange is a story built with lines that do nothing.
 
 ## Tests
 

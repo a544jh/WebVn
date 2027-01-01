@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { VnPlayerState } from "../../state"
 import { Command } from "../Command"
-import { makeZodCmdHandler, registerCommandHandler, SourceLocation } from "../Parser"
+import { ErrorLevel, makeZodCmdHandler, ParserError, registerCommandHandler, SourceLocation } from "../Parser"
 import "./Jump"
 
 const LabelCommandSchema = z.string()
@@ -23,19 +23,35 @@ export class Label extends Command {
 
 registerCommandHandler("label", makeZodCmdHandler(LabelCommandSchema, Label))
 
-export function updateLabels(state: VnPlayerState): VnPlayerState {
+// Rebuilds the label map on every parse. A duplicate label reports a ParserError at its own line
+// and keeps the first definition - jumps to the label resolve to it. It used to throw a bare
+// Error, which took the whole parse down with it; design-docs/SCRIPT_INCLUDES.md prescribes the
+// returned errors, because with includes two files both defining `start` becomes an ordinary
+// mistake and an uncaught throw out of the parser takes down the editor. The message names the
+// first definition's line, so the mark at the duplicate and the sentence beside it carry both
+// source locations between them.
+export function updateLabels(state: VnPlayerState): [VnPlayerState, ParserError[]] {
   const newState = { ...state }
   const labels: Record<string, number> = {}
+  const errors: ParserError[] = []
   state.commands.forEach((command, index) => {
     if (command instanceof Label) {
       const label = command.name
-      if (labels[label] !== undefined) {
-        throw new Error(`Label ${label} already exists in story.`)
-      } else {
+      const first = labels[label]
+      if (first === undefined) {
         labels[label] = index
+      } else {
+        const firstLine = state.commands[first].getSourceLocation().startLine
+        errors.push(
+          new ParserError(
+            `Label ${label} is already defined at line ${firstLine}.`,
+            command.getSourceLocation(),
+            ErrorLevel.ERROR
+          )
+        )
       }
     }
   })
   newState.labels = labels
-  return newState
+  return [newState, errors]
 }

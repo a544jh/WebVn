@@ -11,6 +11,7 @@ import {
 } from "../../src/core/state"
 import { VnPath } from "../../src/core/vnPath"
 import { Command } from "../../src/core/commands/Command"
+import { ErrorLevel } from "../../src/core/commands/Parser"
 import { Say } from "../../src/core/commands/text/Say"
 import { Decision } from "../../src/core/commands/controlFlow/Decision"
 import { Jump } from "../../src/core/commands/controlFlow/Jump"
@@ -25,7 +26,7 @@ const show = (actor: string) => makeCommand("show", { actor, sprite: "a.png" })
 const set = (args: unknown) => makeCommand("set", args)
 
 function makeState(commands: Command[]): VnPlayerState {
-  return updateLabels({ ...seedState(TEST_MANIFEST), commands })
+  return updateLabels({ ...seedState(TEST_MANIFEST), commands })[0]
 }
 
 // Mirrors DomRenderer's render loop: keep advancing until the state wants an interaction.
@@ -280,6 +281,34 @@ describe("State.goToCommandByReplay", () => {
     expect(() => player.goToCommandByReplay(5)).toThrow(UnreachableCommandError)
     expect(player.state).toBe(state)
     expect(player.path).toBe(path)
+  })
+})
+
+// A duplicate label used to throw a bare Error and take the whole parse down with it. It reports at
+// the duplicate's own line and keeps the first definition instead - the prerequisite SCRIPT_INCLUDES.md
+// asks for, before anything else leans on state.labels.
+describe("updateLabels", () => {
+  const labelAt = (line: number, name: string) => new Label({ startLine: line, endLine: line }, name)
+
+  it("maps each label to its own index", () => {
+    const [state, errors] = updateLabels({
+      ...seedState(TEST_MANIFEST),
+      commands: [say("a"), labelAt(2, "top"), say("b"), labelAt(4, "bottom")],
+    })
+    expect(errors).toEqual([])
+    expect(state.labels).toEqual({ top: 1, bottom: 3 })
+  })
+
+  it("keeps the first definition and reports a duplicate at its own line", () => {
+    const [state, errors] = updateLabels({
+      ...seedState(TEST_MANIFEST),
+      commands: [say("a"), labelAt(2, "top"), say("b"), labelAt(4, "top")],
+    })
+    expect(state.labels).toEqual({ top: 1 })
+    expect(errors).toHaveLength(1)
+    expect(errors[0].message).toContain("already defined at line 2")
+    expect(errors[0].location.startLine).toBe(4)
+    expect(errors[0].level).toBe(ErrorLevel.ERROR)
   })
 })
 

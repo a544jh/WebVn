@@ -37,7 +37,11 @@ const parseStory = (text: string, manifest: VnManifest): [VnPlayerState, ParserE
     newState = { ...newState, commands: checked }
   }
 
-  newState = updateLabels(newState)
+  // A duplicate label no longer takes the parse down with it: the first definition wins and each
+  // duplicate reports at its own line. See updateLabels in core/commands/controlFlow/Label.ts.
+  const [labeled, labelErrors] = updateLabels(newState)
+  newState = labeled
+  errors = errors.concat(labelErrors)
 
   return [newState, errors]
 }

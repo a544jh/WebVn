@@ -82,3 +82,23 @@ story:
     expect(state.commands).toHaveLength(1)
   })
 })
+
+// A duplicate label used to throw a bare Error out of the parser, taking the whole parse - and the
+// editor's parse-on-keystroke chain with it. The story comes back playable either way: the first
+// definition wins, and each duplicate reports at its own line.
+describe("YamlParser duplicate labels", () => {
+  it("returns a playable story and reports the duplicate at its own line", () => {
+    const [state, errors] = parse(`
+story:
+  - label: start
+  - first
+  - label: start
+  - second
+`)
+    expect(state.labels).toEqual({ start: 0 })
+    expect(errors).toHaveLength(1)
+    expect(errors[0].level).toBe(ErrorLevel.ERROR)
+    expect(errors[0].message).toContain("Label start is already defined at line 3.")
+    expect(errors[0].location.startLine).toBe(5)
+  })
+})

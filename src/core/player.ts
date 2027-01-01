@@ -65,8 +65,13 @@ export class VnPlayer {
 
   // Replays there for real, using the decisions already recorded, and takes the path it walked -
   // so the player ends up somewhere the path genuinely describes.
+  //
+  // **Tried on a fresh `seenCommands` first**, for the reason `canLoadFromSlot` gives: a refused jump
+  // may have walked to the end of the story looking for its target, and the author saw none of it.
   public goToCommandByReplay(cmdIndex: number): void {
-    const [state, path] = State.goToCommandByReplay(cmdIndex, this.startingState, this.path.getReplayableDecisions())
+    const decisions = this.path.getReplayableDecisions()
+    State.goToCommandByReplay(cmdIndex, { ...this.startingState, seenCommands: new ConsecutiveIntegerSet() }, decisions)
+    const [state, path] = State.goToCommandByReplay(cmdIndex, this.startingState, decisions)
     this.state = state
     this.path = path
   }

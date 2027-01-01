@@ -158,6 +158,12 @@ test-assets/       the demo project — manifest.yaml, script.yaml and assets/, 
   recorded nothing, and the next `undo` stepped over the lap. Reaching the end without clicking past it takes
   a script edited shorter under a `seenCommands` that still remembers the longer one, which is why
   `isNextCommandSeen` is bounded by `commands.length` as well.
+  - **A replay jump has arrived when its target was *applied*, not when the index is past it.** A `jump`
+    over the target leaves the index past a line this playthrough never ran, and landing there put the
+    playhead in another label's section and said nothing (found 2027-01-01: clicking the label of the
+    branch not taken stayed in the one that was). So the walk carries on, since the story may come back
+    to it, and is refused as `short` if it ends first. `VnPlayer` makes the jump on a fresh
+    `seenCommands` before the real one, because a refused walk may have run the whole story.
   - **`goToCommandByReplay` asks two questions, and neither is the index alone.** Whether the story ended
     is `appliedAny`, like everything else here. Whether its walk is getting anywhere is `position` - the
     index *and* the variables - because the index alone misses a loop with two stops in it, which alternates

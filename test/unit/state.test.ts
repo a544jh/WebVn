@@ -232,6 +232,35 @@ describe("State.goToCommandByReplay", () => {
     expect(refusalReason(() => State.goToCommandByReplay(9, makeState(branchingScript()), []))).toBe("short")
   })
 
+  // The index gets past the target all the same, which used to read as having arrived: the playhead
+  // came to rest in the branch that was taken, as though the line asked for were there.
+  it("refuses a target in the branch the recorded decision did not choose", () => {
+    // index 5 is "left2", and the second option jumps over it
+    expect(refusalReason(() => State.goToCommandByReplay(6, makeState(branchingScript()), [1]))).toBe("short")
+  })
+
+  it("refuses a target the story jumps over", () => {
+    const start = makeState([say("a"), new Jump(loc, "L"), say("skipped"), new Label(loc, "L"), say("b")])
+    expect(refusalReason(() => State.goToCommandByReplay(3, start, []))).toBe("short")
+  })
+
+  it("reaches a target the story jumps over and then comes back to", () => {
+    const start = makeState([
+      new Jump(loc, "late"),
+      new Label(loc, "early"),
+      say("early line"),
+      new Jump(loc, "end"),
+      new Label(loc, "late"),
+      say("late line"),
+      new Jump(loc, "early"),
+      new Label(loc, "end"),
+      say("fin"),
+    ])
+    const [state, path] = State.goToCommandByReplay(2, start, [])
+    expect(state.animatableState.text?.textNodes[0].text).toBe("early line")
+    expect(State.fromPath(start, path)).toEqual(state)
+  })
+
   it("returns a path that describes where it landed", () => {
     const start = makeState(branchingScript())
     const [state, path] = State.goToCommandByReplay(9, start, [1])
@@ -294,6 +323,18 @@ describe("State.goToCommandByReplay", () => {
     expect(refusalReason(() => player.goToCommandByReplay(5))).toBe("loop")
     expect(player.state).toBe(state)
     expect(player.path).toBe(path)
+  })
+
+  // The walk runs on to the end of the story looking for the line, and skip mode would take every
+  // command on the way for one the reader has read.
+  it("marks nothing as seen when it refuses", () => {
+    const player = new VnPlayer(
+      makeState([say("a"), new Jump(loc, "L"), say("skipped"), new Label(loc, "L"), say("b"), say("c")])
+    )
+    autorun(player)
+
+    expect(refusalReason(() => player.goToCommandByReplay(3))).toBe("short")
+    expect(player.state.seenCommands.toJSON()).toEqual([0])
   })
 })
 

@@ -212,10 +212,10 @@ export class IncompatibleSaveError extends Error {
 }
 
 // A replay jump that cannot reach its target by replaying from the beginning. Two ways: the story
-// goes round a loop on the way there ("loop"), or the walk stops short of it - the recorded decisions
-// run out before the story does, which for a target past them is a playthrough that never passes the
-// line ("short"). The jump is refused either way, so the player stays where it was. The error carries
-// the reason because the editor says the two in different words.
+// goes round a loop on the way there ("loop"), or the playthrough never passes the target ("short") -
+// the recorded decisions run out before it, or the story jumps over it and ends. The jump is refused
+// either way, so the player stays where it was. The error carries the reason because the editor says
+// the two in different words.
 export type ReplayRefusal = "loop" | "short"
 
 export class UnreachableCommandError extends Error {
@@ -225,7 +225,7 @@ export class UnreachableCommandError extends Error {
     super(
       reason === "loop"
         ? `Command ${cmdIndex} is not reached by replaying: the story loops on the way there`
-        : `Command ${cmdIndex} is not reached by replaying: the replay stops short of it`
+        : `Command ${cmdIndex} is not reached by replaying: this playthrough does not pass it`
     )
     this.name = "UnreachableCommandError"
     this.reason = reason
@@ -342,6 +342,11 @@ function goToCommandDirect(cmdIndex: number, state: VnPlayerState): VnPlayerStat
 // that does not stop is not somewhere a player can ever be parked, and an advance in a path runs to
 // the next stop, so stopping short would be both an unreachable state and an unrepresentable one.
 //
+// **Reached means the target itself was applied**, not that the index has got past it: a jump forward
+// over the target leaves the index past a line this playthrough never ran, and landing there put the
+// playhead in some other label's section with nothing to say so. So the walk carries on - the story may
+// yet come back to it - and is refused if it runs out first.
+//
 // Returns the path it walked, so the jump leaves the player somewhere the path describes for real:
 // undo pops one action and replays like any other, and the session stays saveable.
 function goToCommandByReplay(
@@ -366,9 +371,16 @@ function goToCommandByReplay(
 const position = (state: VnPlayerState): string => `${state.commandIndex} ${JSON.stringify(state.variables)}`
 
 function replayToCommand(cmdIndex: number, startingState: VnPlayerState, decisions: number[]): [VnPlayerState, VnPath] {
+  // one step of the walk, noticing the target as it goes by
+  let reached = false
+  const step = (from: VnPlayerState): VnPlayerState => {
+    if (from.commandIndex === cmdIndex - 1) reached = true
+    return advance(from)
+  }
+
   let path = VnPath.emptyPath()
   // the automatic run to the first stop is not part of the path
-  let state = runToStop(startingState)
+  let state = runToStop(startingState, step)
   if (cmdIndex < 1 || cmdIndex > startingState.commands.length) {
     return [state, path]
   }
@@ -377,7 +389,7 @@ function replayToCommand(cmdIndex: number, startingState: VnPlayerState, decisio
   let steps = 0
   // the stops visited since the last decision answered: one seen again is a loop
   let visited = new Set<string>()
-  while (state.commandIndex < cmdIndex) {
+  while (!reached) {
     if (state.decision !== null) {
       // No recorded answer for this one: the decisions cannot take us any further, and the target is
       // somewhere they do not reach. Refused the way a loop is, rather than landed on: the walk used
@@ -392,14 +404,14 @@ function replayToCommand(cmdIndex: number, startingState: VnPlayerState, decisio
       if (decided === state) throw new UnreachableCommandError(cmdIndex, "short")
       path = path.makeDecision(id)
       // the run from the decision to the next stop is automatic, not a recorded advance
-      state = advanceUntilStop(decided)
+      state = advanceUntilStop(decided, step)
       visited = new Set()
       continue
     }
 
     visited.add(position(state))
     const before = state
-    state = advanceUntilStop(state)
+    state = advanceUntilStop(state, step)
     // the story has nowhere left to go: the target is somewhere this playthrough does not pass
     if (!appliedAny(before, state)) throw new UnreachableCommandError(cmdIndex, "short")
     path = path.advance()
@@ -409,11 +421,12 @@ function replayToCommand(cmdIndex: number, startingState: VnPlayerState, decisio
   return [state, path]
 }
 
-function advanceUntilStop(state: VnPlayerState): VnPlayerState {
+// `step` is `advance` unless the walk has something to watch for on the way - see `replayToCommand`.
+function advanceUntilStop(state: VnPlayerState, step = advance): VnPlayerState {
   let advances = 0
-  state = advance(state)
+  state = step(state)
   while (!state.stopAfterRender) {
-    state = advance(state)
+    state = step(state)
     advances++
     if (advances > LOOP_LIMIT) throw new EndlessLoopError()
   }
@@ -422,10 +435,10 @@ function advanceUntilStop(state: VnPlayerState): VnPlayerState {
 
 // The unrecorded "auto-run" the renderer performs: advance only if not already stopped.
 // (advanceUntilStop always forces one step - that is a recorded user advance.)
-function runToStop(state: VnPlayerState): VnPlayerState {
+function runToStop(state: VnPlayerState, step = advance): VnPlayerState {
   let advances = 0
   while (!state.stopAfterRender) {
-    state = advance(state)
+    state = step(state)
     advances++
     if (advances > LOOP_LIMIT) throw new EndlessLoopError()
   }

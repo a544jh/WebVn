@@ -113,6 +113,27 @@ line beside the tool buttons, the session's one-sentence surface already shared 
 and Export ZIP. The gutter marker stays: it is the same news against the line, not a second
 vocabulary.
 
+## What the review changed
+
+Landed 2027-01-01, from the review of the pull request.
+
+- **The rows are kept across renders**, edited in place and never replaced. Replacing them on every
+  render reset the list's scroll, dropped the focus, and made ten thousand frames of a looping story
+  take seconds. **And the press does not move the focus; the click does.** The editor's blur renders
+  and scrolls, and in the middle of a click that lost it, so the first click on a label did nothing
+  whenever the script had the focus. A suite sees this only with a real mouse (`userEvent`), since
+  `row.click()` has no press.
+- **`goToLabel` reloads a dirty buffer before it looks the name up, and jumps to the command** rather
+  than to a line read off the old parse. It no longer goes through `goToLine`; both go through
+  `goToCommand`.
+- **A replay that jumps over the label is refused too.** `short` covered only the decisions running
+  out; the label of the branch not taken still landed in the other branch.
+- **A refusal is over once it is not news.** `onJumpRefusedCallbacks` is `onJumpRefusalCallbacks` and
+  is called with null when a later jump gets there or the script is parsed again, which takes the
+  marker and the message down together. A blur's own jump back to the playhead is not one the author
+  asked for, so it is never reported. The wiring is `wireJumpRefusal` in `src/sessionTools.ts`, where
+  a suite reaches it, and it clears the line only while the line still says the refusal.
+
 ## One dependency worth knowing about
 
 `updateLabels` throws a bare `Error("Label x already exists in story.")` on a duplicate label

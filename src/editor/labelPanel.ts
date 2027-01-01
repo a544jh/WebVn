@@ -1,5 +1,6 @@
 import { Renderer } from "../Renderer"
 import { VnPlayer } from "../core/player"
+import { VnPlayerState } from "../core/state"
 import { element, text } from "./domHelpers"
 import { VnEditor } from "./editor"
 import "./labelPanel.css"
@@ -12,10 +13,16 @@ import "./labelPanel.css"
 // until the script is reparsed - the same contract `setPositionMarker` already has, and what stops
 // someone "fixing" this with a parse per keystroke.
 //
-// **Redrawn on every render**, which is the one signal that covers both things that change under
-// it: the set of labels (a reparse) and which one the playhead is inside (every move). Not
+// **Drawn on every render**, which is the one signal that covers both things that change under it:
+// the set of labels (a reparse) and which one the playhead is inside (every move). Not
 // `onManifestSettledCallbacks` - labels have nothing to do with the manifest, and the asset panel
 // above is deliberately on that one instead; its constructor comment points here.
+//
+// **Which is why a draw edits the rows rather than replacing them**, unlike the asset panel's. A
+// render can land at any moment - while the author is scrolling the list, tabbing through it or
+// halfway through a click on it - and a row that is replaced takes the scroll position, the focus and
+// the click with it. It is also what makes the draw cheap: a story that loops renders ten thousand
+// frames before the loop guard stops it, and all but the marking is skipped while the labels stand.
 //
 // The design canvas this ticket would have drawn against is not reachable, so the shell is the
 // asset panel's - the #eee title strip over a bordered white box - which is what says where one
@@ -37,6 +44,12 @@ export interface LabelPanelDeps {
   readonly renderer: Renderer
 }
 
+// A row as the draw needs it: the button, and the one part of it a reparse can change.
+interface LabelRow {
+  readonly elem: HTMLButtonElement
+  readonly line: HTMLElement
+}
+
 export class LabelPanel {
   // Everything this view listens to, so `stop()` takes it all off at once - the same shape
   // `AssetPanel` and `ProjectPicker` are built in, for the same reason: a listener on an element
@@ -47,7 +60,23 @@ export class LabelPanel {
   // already queued or is asked for afterwards.
   private stopped = false
 
+  private list = element("div", "vn-label-list")
+  // A short story with no labels is completely ordinary, so this is a statement and not a
+  // warning - the `.vn-picker-empty` treatment, muted and centred.
+  private empty = text("div", "vn-label-empty", "This script has no labels.")
+
+  private rows = new Map<string, LabelRow>()
+  // The labels in story order, and the map they were read from. `updateLabels` mints a new map on
+  // every parse and nothing else touches it, so the same map is the same rows.
+  private labels: { name: string; index: number }[] = []
+  private drawn: VnPlayerState["labels"] | null = null
+  // The label whose row is marked.
+  private current: string | null = null
+
   constructor(private root: HTMLElement, private deps: LabelPanelDeps) {
+    const panel = element("div", "vn-label-panel")
+    panel.append(this.bar(), this.list)
+    this.root.replaceChildren(panel)
     deps.renderer.onRenderCallbacks.push(() => this.draw())
     // The initial mount, from the state the boot loaded - labels are empty until the first parse,
     // and the first render after it lands the rows.
@@ -62,14 +91,12 @@ export class LabelPanel {
 
   private draw(): void {
     if (this.stopped) return
-    this.root.replaceChildren(this.panel())
-  }
-
-  private panel(): HTMLElement {
-    const panel = element("div", "vn-label-panel")
-    panel.appendChild(this.bar())
-    panel.appendChild(this.list())
-    return panel
+    const state = this.deps.player.state
+    if (state.labels !== this.drawn) {
+      this.drawn = state.labels
+      this.drawRows(state)
+    }
+    this.markCurrent(state.commandIndex)
   }
 
   // The asset panel's title strip, worn for the same job: saying where this list is. A judgment
@@ -81,29 +108,35 @@ export class LabelPanel {
     return bar
   }
 
-  private list(): HTMLElement {
-    const list = element("div", "vn-label-list")
-    const labels = this.labels()
-    // A short story with no labels is completely ordinary, so this is a statement and not a
-    // warning - the `.vn-picker-empty` treatment, muted and centred.
-    if (labels.length === 0) {
-      list.appendChild(text("div", "vn-label-empty", "This script has no labels."))
-      return list
-    }
-    const current = this.currentLabel()
-    for (const label of labels) list.appendChild(this.row(label.name, label.line, label.index === current))
-    return list
-  }
-
+  // The list made to match the last parse, keeping the row of every label that is still there and
+  // moving none that is already in its place - moving an element is taking it out and putting it
+  // back, which costs it everything replacing it does.
+  //
   // **Sorted by command index, not by `Object.entries` order**: a JavaScript object puts
   // integer-like keys (`"3"`) first whatever order they were added in, and the rest follow in
   // insertion order, so neither reading of the map is the line order. The list reads top to bottom
   // as the story does.
-  private labels(): { name: string; index: number; line: number }[] {
-    const state = this.deps.player.state
-    return Object.entries(state.labels)
-      .map(([name, index]) => ({ name, index, line: state.commands[index].getSourceLocation().startLine }))
+  private drawRows(state: VnPlayerState): void {
+    this.labels = Object.entries(state.labels)
+      .map(([name, index]) => ({ name, index }))
       .sort((a, b) => a.index - b.index)
+
+    const names = new Set(this.labels.map(({ name }) => name))
+    for (const [name, row] of this.rows) {
+      if (names.has(name)) continue
+      row.elem.remove()
+      this.rows.delete(name)
+    }
+    if (this.labels.length === 0) this.list.appendChild(this.empty)
+    else this.empty.remove()
+
+    let next = this.list.firstElementChild
+    for (const { name, index } of this.labels) {
+      const row = this.row(name)
+      row.line.textContent = `line ${state.commands[index].getSourceLocation().startLine}`
+      if (row.elem === next) next = next.nextElementSibling
+      else this.list.insertBefore(row.elem, next)
+    }
   }
 
   // The last label the playhead has passed. **At or before the playhead's command, not at or
@@ -113,29 +146,59 @@ export class LabelPanel {
   //
   // Before the first label there is no current label and nothing is marked. That is a real state -
   // a story whose first label is deep in spends its opening in it - and not an error.
-  private currentLabel(): number | null {
-    const commandIndex = this.deps.player.state.commandIndex
-    let current: number | null = null
-    for (const index of Object.values(this.deps.player.state.labels)) {
-      if (index < commandIndex && (current === null || index > current)) current = index
+  //
+  // The mark is a rule and weight over a quiet fill, the rule in the playhead's own blue. One fact
+  // about where the playhead is, so it spends no status colour - see labelPanel.css.
+  private markCurrent(commandIndex: number): void {
+    let current: string | null = null
+    for (const { name, index } of this.labels) {
+      if (index >= commandIndex) break
+      current = name
     }
-    return current
+    if (current === this.current) return
+    if (this.current !== null) this.rows.get(this.current)?.elem.classList.remove("vn-label-current")
+    if (current !== null) this.rows.get(current)?.elem.classList.add("vn-label-current")
+    this.current = current
   }
 
   // A row is a button, because the click is the whole row's action - unlike an asset row, whose
   // controls are separate elements beside it. The name leads in the chrome's monospace (a label is
   // an identifier the script writes) and the line trails it muted, as "line N" - the canvas's own
   // wording, which says what the number is where the asset rows' bare counts do not.
-  private row(name: string, line: number, current: boolean): HTMLElement {
-    const row = element("button", "vn-label-row")
-    row.type = "button"
-    row.dataset.vnLabel = name
-    // The current label: a rule and weight over a quiet fill, the rule in the playhead's own blue.
-    // One fact about where the playhead is, so it spends no status colour - see labelPanel.css.
-    if (current) row.classList.add("vn-label-current")
-    row.appendChild(text("span", "vn-label-name", name))
-    row.appendChild(text("span", "vn-label-line", `line ${line}`))
-    row.addEventListener("click", () => this.deps.editor.goToLabel(name), { signal: this.listeners.signal })
+  private row(name: string): LabelRow {
+    const existing = this.rows.get(name)
+    if (existing !== undefined) return existing
+
+    const elem = element("button", "vn-label-row")
+    elem.type = "button"
+    elem.dataset.vnLabel = name
+    const line = text("span", "vn-label-line", "")
+    elem.append(text("span", "vn-label-name", name), line)
+
+    // **Focus moves on the click rather than on the press.** Leaving the editor is an edit's reparse
+    // (`VnEditor`'s blur), and on the press that lands in the middle of the click: the playhead is
+    // drawn and scrolls the page to itself, or a label the author has just typed puts a row in above
+    // this one. Either way the button comes up over something other than what it went down on, and the
+    // browser fires no click at all. Held back, the press changes nothing, and the blur still comes
+    // before the jump as it would have.
+    const signal = this.listeners.signal
+    elem.addEventListener("mousedown", (e) => e.preventDefault(), { signal })
+    elem.addEventListener(
+      "click",
+      () => {
+        if (document.activeElement !== elem) elem.focus(WITHOUT_RING)
+        this.deps.editor.goToLabel(name)
+      },
+      { signal }
+    )
+
+    const row = { elem, line }
+    this.rows.set(name, row)
     return row
   }
 }
+
+// A mouse click on a button shows no focus ring, and one given by script from a text field does, so
+// this asks for the first. `lib.dom` does not know the option yet; a browser that does not either
+// shows a ring, which is no more than that.
+const WITHOUT_RING: FocusOptions & { focusVisible: boolean } = { focusVisible: false }

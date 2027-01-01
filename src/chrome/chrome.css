@@ -137,6 +137,16 @@ textarea {
   display: flex;
 }
 
+/* The jump-mode radios, above the editor's tab bar. They configure how a jump lands - a label click
+   or a gutter click, both of which move the playhead in the editor below - so the strip reads as
+   the editor's own toolbar, and it sits beside the refusal message line in the tools row above:
+   the setting, the report of a refused jump, and the effect, in one strip. Aligned with the
+   editor, and a step closer to the tab bar than to the tools row. */
+#vn-jump-mode {
+  width: 1280px;
+  margin: 0 0 8px;
+}
+
 /* Under the stage rather than under the whole session row, which is where the design canvas puts it:
    the buffers line up with the scene and the column stands clear of them. */
 #vn-editor {

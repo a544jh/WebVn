@@ -40,6 +40,19 @@ export const interceptLookups = (name: string, before: () => Promise<void>): (()
   return () => Object.assign(proto, { getFileHandle, getDirectoryHandle })
 }
 
+// Fails the first `times` reads of files with one name, or all of them, while lookups still find the file. A
+// write landing in the middle of a read looks the same. Returns the undo.
+export const failReads = (name: string, times = Infinity): (() => void) => {
+  const proto = FileSystemFileHandle.prototype
+  const { getFile } = proto
+  let left = times
+  proto.getFile = async function (this: FileSystemFileHandle) {
+    if (this.name === name && left-- > 0) throw new DOMException("The read failed", "NotReadableError")
+    return getFile.call(this)
+  }
+  return () => Object.assign(proto, { getFile })
+}
+
 // Null if the read is refused, as Chromium does while a write to the file is open, so a poll can keep going.
 export const storedManifest = async (directory: string): Promise<string | null> => {
   try {

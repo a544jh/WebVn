@@ -11,7 +11,7 @@ import {
 } from "../../src/storage/projectStore"
 import { immediately, NO_DEMO } from "../helpers/picker"
 import { manifestNaming } from "../helpers/testManifest"
-import { clearOpfsStore, storeRoot } from "../helpers/opfs"
+import { clearOpfsStore, failReads, storeRoot } from "../helpers/opfs"
 import {
   createVnRoot,
   nextStop,
@@ -230,6 +230,23 @@ describe("the picker's list", () => {
     rows()[0].click()
     await settle()
     expect(opened).toEqual(["broken-story"])
+  })
+
+  it("does not call a manifest broken when it could not be read", async () => {
+    await make("unread-story", "Unread")
+
+    const undo = failReads("manifest.yaml")
+    try {
+      await newPicker().render()
+    } finally {
+      undo()
+    }
+
+    expect(rowTitles()).toEqual(["unread-story"])
+    expect(pickerRoot.querySelector(".vn-picker-unparsed")?.textContent).toContain("could not be read")
+    const exportButton = pickerRoot.querySelector(".vn-picker-export") as HTMLButtonElement
+    expect(exportButton.disabled).toBe(true)
+    expect(exportButton.title).toContain("could not be read")
   })
 
   it("puts both actions in the panel's own bar, above the rows", async () => {
@@ -537,6 +554,39 @@ describe("deleting a project", () => {
 
   it("drops the project's saves with it, so a reused id inherits nothing", async () => {
     await make("doomed", "Doomed")
+    localStorage.setItem("vn-save-doomed", JSON.stringify({ seenCommands: [[0, 5]], saves: [] }))
+    await newPicker().render()
+
+    deleteButton("doomed").click()
+    await openDialog()
+    pressConfirm()
+    await waitFor("the row to go", () => rows().length === 0)
+
+    expect(localStorage.getItem("vn-save-doomed")).toBe(null)
+  })
+
+  // The directory and the id differ, so that only the manifest can say where the saves are.
+  it("takes the saves with a project whose row was drawn while its manifest could not be read", async () => {
+    await createProject("doomed-dir", { manifestText: manifestNaming("doomed", "Doomed"), scriptText: SCRIPT })
+    localStorage.setItem("vn-save-doomed", JSON.stringify({ seenCommands: [[0, 5]], saves: [] }))
+    const undo = failReads("manifest.yaml")
+    try {
+      await newPicker().render()
+    } finally {
+      undo()
+    }
+    expect(rowIds()).toEqual([])
+
+    deleteButton("doomed-dir").click()
+    await openDialog()
+    pressConfirm()
+    await waitFor("the row to go", () => rows().length === 0)
+
+    expect(localStorage.getItem("vn-save-doomed")).toBe(null)
+  })
+
+  it("takes the saves with a project that has no id, which are under its directory", async () => {
+    await createProject("doomed", { manifestText: "formatVersion: 1\nid: [unclosed\n", scriptText: SCRIPT })
     localStorage.setItem("vn-save-doomed", JSON.stringify({ seenCommands: [[0, 5]], saves: [] }))
     await newPicker().render()
 

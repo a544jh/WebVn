@@ -15,7 +15,7 @@ import {
 } from "../../src/storage/projectStore"
 import { writeEditorState } from "../../src/storage/projectStore"
 import { readText, openWritable, writeFile } from "../../src/storage/opfs"
-import { clearOpfsStore, failLookups, storeRoot } from "../helpers/opfs"
+import { clearOpfsStore, failLookups, failReads, storeRoot } from "../helpers/opfs"
 
 const SCRATCH = "test-scratch-project-store"
 
@@ -70,12 +70,34 @@ describe("the project store", () => {
 
     const undo = failLookups("manifest.yaml")
     try {
-      expect(await listProjects()).toEqual([{ directory: "my-story", id: null, title: null }])
+      expect(await listProjects()).toEqual([{ directory: "my-story", id: null, title: null, unreadable: true }])
     } finally {
       undo()
     }
 
     expect(await listProjects()).toEqual([{ directory: "my-story", id: "my-story", title: "My Story" }])
+  })
+
+  it("reads a manifest again when the first read fails, so a store landing mid-read costs the row nothing", async () => {
+    await createProject("my-story", { manifestText: MANIFEST, scriptText: SCRIPT })
+
+    const undo = failReads("manifest.yaml", 1)
+    try {
+      expect(await listProjects()).toEqual([{ directory: "my-story", id: "my-story", title: "My Story" }])
+    } finally {
+      undo()
+    }
+  })
+
+  it("tells a manifest it could not read from one that does not parse", async () => {
+    await createProject("my-story", { manifestText: MANIFEST, scriptText: SCRIPT })
+
+    const undo = failReads("manifest.yaml")
+    try {
+      expect(await listProjects()).toEqual([{ directory: "my-story", id: null, title: null, unreadable: true }])
+    } finally {
+      undo()
+    }
   })
 
   it("reports a directory and a manifest id that disagree, and rewrites neither", async () => {

@@ -89,9 +89,21 @@ export const bootEditor = async (
       advice: "Pick a project from the list.",
     }
   }
+  // Refused rather than thrown: the caller has already hidden the picker, and nothing else would release the lock.
+  const files = await readProject(directory).catch((e) => {
+    console.error(`"${directory}" could not be read`, e)
+    return null
+  })
+  if (files === null) {
+    if (held === undefined) await lock.release()
+    return {
+      kind: "refused",
+      reason: `"${directory}" could not be read, so it was not opened.`,
+      advice: "Nothing in it was changed. Try again, or reload the page.",
+    }
+  }
+  const { manifestText, scriptText } = files
   await recordOpened(directory)
-
-  const { manifestText, scriptText } = await readProject(directory)
 
   const [manifest, manifestErrors] = YamlParser.parseManifest(manifestText)
   if (manifest === null) {

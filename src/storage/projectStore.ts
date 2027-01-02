@@ -26,10 +26,12 @@ const EDITOR_FILE = "editor.yaml"
 // id and its directory disagree, the directory moves: never rewrite the id.
 export interface ProjectSummary {
   readonly directory: string
-  // Null when the manifest cannot be read or does not parse. Such a project stays listed, so its author can
-  // open and fix it.
+  // Null when the manifest does not parse, or could not be read. Such a project stays listed: the author can
+  // open and fix the first, and the second is no proof that the project is gone.
   readonly id: string | null
   readonly title: string | null
+  // Set only when the manifest could not be read, which says nothing about whether it parses.
+  readonly unreadable?: true
 }
 
 export interface ProjectFiles {
@@ -66,19 +68,23 @@ export const listProjects = async (): Promise<ProjectSummary[]> => {
   const summaries: ProjectSummary[] = []
   for (const directory of directories) {
     const path = projectPath(directory, MANIFEST_FILE)
-    // Absent is residue for `recoverProjects` to sweep. A manifest that is there but unreadable - still being
-    // written, or a lookup that failed - stays listed with no id: a list that dropped it could invite the next
-    // project to write over it.
+    // Absent is residue for `recoverProjects` to sweep. A manifest that is there but unreadable stays listed
+    // with no id: a list that dropped it could invite the next project to write over it.
     if (!(await exists(dir, path).catch(() => true))) continue
-    const text = await readText(dir, path).catch(() => null)
-    if (text === null) {
-      summaries.push({ directory, id: null, title: null })
-      continue
-    }
-    const [manifest] = parseManifest(text)
-    summaries.push({ directory, id: manifest?.id ?? null, title: manifest?.title ?? null })
+    summaries.push(await readSummary(directory))
   }
   return summaries
+}
+
+// Never rejects. Read twice, because a write landing in the middle of a read fails it, and the second read
+// gets what was written.
+export const readSummary = async (directory: string): Promise<ProjectSummary> => {
+  const text = await readManifest(directory)
+    .catch(() => readManifest(directory))
+    .catch(() => null)
+  if (text === null) return { directory, id: null, title: null, unreadable: true }
+  const [manifest] = parseManifest(text)
+  return { directory, id: manifest?.id ?? null, title: manifest?.title ?? null }
 }
 
 export const listProjectDirectories = async (): Promise<string[]> => listDirectories(await root(), PROJECTS)

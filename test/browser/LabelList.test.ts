@@ -469,3 +469,56 @@ ${lines(4, 12)}`
     expect(message.textContent).toBe("Exported story.webvn.zip")
   })
 })
+
+// Nothing checks a jump's label when the script is parsed, so a replay is where it turns up. It threw
+// out of the click, which then did nothing at all: no jump, no mark, no message.
+describe("a replay that meets a jump to a label the story does not have", () => {
+  const typo = `story:
+  - One
+  - jump: c
+  - label: b
+  - Bee
+  - label: c
+  - Sea
+  - jump: typo
+  - label: last
+  - Last
+`
+  const message =
+    'A replay never reaches this line: on the way the story jumps to "typo", a label it does not have. ' +
+    "A direct jump still goes here"
+
+  it.each([
+    ["past that jump", "last", 9],
+    ["the story skips, with that jump further on", "b", 4],
+  ])("refuses a label %s, and names the missing one", async (_, name, line) => {
+    const started = await startEditor(manifest, typo)
+    const heard = refusals(started)
+    const state = started.player.state
+
+    await clickLabel(started, name)
+    expect(started.player.state).toBe(state)
+    expect(heard).toEqual([message])
+    expect(markedLines(started.editorRoot)).toEqual([expect.objectContaining({ line, message })])
+
+    started.editor.setJumpMode("direct")
+    await clickLabel(started, name)
+    expect(heard).toEqual([message, null])
+    expect(currentLabel(started)).toBe(name)
+  })
+
+  // The edit's own replay threw first, so the stage was left on a line the script no longer had there.
+  it("shows the edited story when the editor is left, as far as it still goes", async () => {
+    const started = await startEditor(manifest, "story:\n  - One\n  - Two\n  - Three\n")
+    const heard = refusals(started)
+    await advanceVn(started)
+    await advanceVn(started)
+    expect(textBoxText(started.root)).toBe("Three")
+
+    typeScript(started, typo)
+    await blurEditor(started)
+    expect(textBoxText(started.root)).toBe("Sea")
+    expect(labelTexts(started).map(([name]) => name)).toEqual(["b", "c", "last"])
+    expect(heard).toEqual([])
+  })
+})

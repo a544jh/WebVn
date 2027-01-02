@@ -211,24 +211,24 @@ export class IncompatibleSaveError extends Error {
   }
 }
 
-// A replay jump that cannot reach its target by replaying from the beginning. Two ways: the story
-// goes round a loop on the way there ("loop"), or the playthrough never passes the target ("short") -
-// the recorded decisions run out before it, or the story jumps over it and ends. The jump is refused
-// either way, so the player stays where it was. The error carries the reason because the editor says
-// the two in different words.
-export type ReplayRefusal = "loop" | "short"
+// A replay jump that cannot reach its target by replaying from the beginning. Three ways: the story
+// goes round a loop on the way there ("loop"), it jumps to a label it does not have ("label"), or the
+// playthrough never passes the target ("short") - the recorded decisions run out before it, or the
+// story jumps over it and ends. The jump is refused whichever it is, so the player stays where it was.
+// The error carries the reason because the editor says the three in different words.
+export type ReplayRefusal = "loop" | "label" | "short"
+
+const REFUSALS: Record<ReplayRefusal, string> = {
+  loop: "the story loops on the way there",
+  label: "the story jumps to a label it does not have on the way there",
+  short: "this playthrough does not pass it",
+}
 
 export class UnreachableCommandError extends Error {
-  public readonly reason: ReplayRefusal
-
-  constructor(cmdIndex: number, reason: ReplayRefusal) {
-    super(
-      reason === "loop"
-        ? `Command ${cmdIndex} is not reached by replaying: the story loops on the way there`
-        : `Command ${cmdIndex} is not reached by replaying: this playthrough does not pass it`
-    )
+  // `missingLabel` is the name of the label that is not there, when that is the reason.
+  constructor(cmdIndex: number, public readonly reason: ReplayRefusal, public readonly missingLabel?: string) {
+    super(`Command ${cmdIndex} is not reached by replaying: ${REFUSALS[reason]}`)
     this.name = "UnreachableCommandError"
-    this.reason = reason
   }
 }
 
@@ -358,6 +358,9 @@ function goToCommandByReplay(
     return replayToCommand(cmdIndex, startingState, decisions)
   } catch (e) {
     if (e instanceof EndlessLoopError) throw new UnreachableCommandError(cmdIndex, "loop")
+    // Anywhere on the walk, which runs on past a target the story jumps over - so this can be a jump
+    // further on than the line that was asked for.
+    if (e instanceof MissingLabelError) throw new UnreachableCommandError(cmdIndex, "label", e.label)
     throw e
   }
 }

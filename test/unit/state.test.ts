@@ -244,6 +244,49 @@ describe("State.goToCommandByReplay", () => {
     expect(refusalReason(() => State.goToCommandByReplay(3, start, []))).toBe("short")
   })
 
+  // Nothing checks a jump's label when the script is parsed, so the walk is where it turns up - and it
+  // threw out of the click that asked for the jump.
+  describe("on a story that jumps to a label it does not have", () => {
+    const refusal = (cmdIndex: number, start: VnPlayerState, decisions: number[] = []): UnreachableCommandError => {
+      try {
+        State.goToCommandByReplay(cmdIndex, start, decisions)
+      } catch (e) {
+        if (e instanceof UnreachableCommandError) return e
+        throw e
+      }
+      throw new Error("expected the replay jump to be refused")
+    }
+
+    it("refuses a target past that jump, and names the label", () => {
+      const e = refusal(3, makeState([say("a"), new Jump(loc, "gone"), say("b")]))
+      expect([e.reason, e.missingLabel]).toEqual(["label", "gone"])
+    })
+
+    it("refuses a target the story jumps over, when the walk looking for it runs into that jump", () => {
+      const start = makeState([
+        say("a"),
+        new Jump(loc, "L"),
+        say("skipped"),
+        new Label(loc, "L"),
+        say("b"),
+        new Jump(loc, "gone"),
+      ])
+      const e = refusal(3, start)
+      expect([e.reason, e.missingLabel]).toEqual(["label", "gone"])
+    })
+
+    it("refuses on a decision whose recorded answer leads there", () => {
+      const start = makeState([say("a"), new Decision(loc, [{ title: "x", jumpLabel: "gone" }]), say("b")])
+      const e = refusal(3, start, [0])
+      expect([e.reason, e.missingLabel]).toEqual(["label", "gone"])
+    })
+
+    it("still reaches a target before that jump", () => {
+      const [state] = State.goToCommandByReplay(2, makeState([say("a"), say("b"), new Jump(loc, "gone")]), [])
+      expect(state.animatableState.text?.textNodes[0].text).toBe("b")
+    })
+  })
+
   it("reaches a target the story jumps over and then comes back to", () => {
     const start = makeState([
       new Jump(loc, "late"),
@@ -465,6 +508,46 @@ describe("VnPath.replayAsFarAsPossible", () => {
     expect(state).toBe(after)
     expect(path.getActions()).toEqual([])
     expect(() => player.reloadStory(after)).not.toThrow()
+  })
+
+  // A renamed label is an ordinary edit, and the jump still naming the old one is one more step that no
+  // longer applies.
+  it("cuts the path where the story now jumps to a label that is gone", () => {
+    const player = new VnPlayer(makeState([say("a"), say("b"), say("c")]))
+    autorun(player)
+    press(player)
+    press(player) // showing "c"
+
+    const after = makeState([say("a"), say("b"), new Jump(loc, "gone"), say("c")])
+    const [state, path] = player.path.replayAsFarAsPossible(after)
+    expect(path.toShorthandPath()).toEqual([1])
+    expect(state.animatableState.text?.textNodes[0].text).toBe("b")
+  })
+
+  it("cuts the path at a decision whose answer now leads to a label that is gone", () => {
+    const player = new VnPlayer(makeState(branchingScript()))
+    autorun(player)
+    press(player)
+    player.makeDecision(0)
+    autorun(player)
+
+    const after = makeState(
+      branchingScript().map((cmd, i) => (i === 2 ? new Decision(loc, [{ title: "left", jumpLabel: "gone" }]) : cmd))
+    )
+    const [state, path] = player.path.replayAsFarAsPossible(after)
+    expect(path.getDecisions()).toEqual([])
+    expect(state.decision).not.toBeNull()
+  })
+
+  it("keeps nothing when the story jumps to a label that is gone before its first stop", () => {
+    const player = new VnPlayer(makeState([say("a"), say("b")]))
+    autorun(player)
+    press(player)
+
+    const after = makeState([new Jump(loc, "gone"), say("a")])
+    const [state, path] = player.path.replayAsFarAsPossible(after)
+    expect(state).toBe(after)
+    expect(path.getActions()).toEqual([])
   })
 
   it("leaves a path that fromPath can still replay without throwing", () => {

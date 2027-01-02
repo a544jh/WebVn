@@ -40,17 +40,22 @@ const INITIAL_BUFFER: BufferName = "script"
 
 // The two things the gutter says about a loop, and the refused replay jump that follows from one.
 // The first is marked on the jump when the stage shows its Story error; the second on a line a
-// replay jump was refused. Direct mode does not replay, so it still goes there - which is why both
-// wordings end by saying so.
+// replay jump was refused. Direct mode does not replay, so it still goes there - which is why every
+// wording ends by saying so.
 const LOOP_MESSAGE = "This jump goes round a loop with nothing to stop on, so the story cannot continue"
-// Two wordings for a refused replay jump, because the two reasons are different facts even though
-// the author's next move is the same one in both: switch the radio to direct. The first is the story
-// going round a loop on the way; the second is a playthrough that does not pass the line, because the
-// recorded decisions run out before it or the story jumps over it.
-const UNREACHABLE_MESSAGE =
-  "A replay never reaches this line: the story goes round a loop on the way. A direct jump still goes here"
-const UNREACHABLE_SHORT_MESSAGE =
-  "A replay never reaches this line: this playthrough does not pass it. A direct jump still goes here"
+// Three wordings for a refused replay jump, because the three reasons are different facts even though
+// a direct jump gets there whichever it is: the story goes round a loop on the way, it jumps to a label
+// it does not have - named, because the line that jumps is not the line this is marked on - or the
+// playthrough does not pass the line, because the recorded decisions run out before it or the story
+// jumps over it.
+const unreachableMessage = ({ reason, missingLabel }: UnreachableCommandError): string => {
+  const why = {
+    loop: "the story goes round a loop on the way",
+    label: `on the way the story jumps to "${missingLabel}", a label it does not have`,
+    short: "this playthrough does not pass it",
+  }[reason]
+  return `A replay never reaches this line: ${why}. A direct jump still goes here`
+}
 
 // Whether the author's project is in the store. Per project rather than per buffer: both buffers go
 // to one store, and an author thinks "is my project stored", not "is my manifest stored".
@@ -713,9 +718,8 @@ export class VnEditor {
         // earns - out loud through the callbacks as well, because the gutter is only half of where
         // an author looks - and repainted only if a reload moved the player.
         if (asked) {
-          const message = e.reason === "loop" ? UNREACHABLE_MESSAGE : UNREACHABLE_SHORT_MESSAGE
           const location = this.player.state.commands[commandIndex].getSourceLocation()
-          this.setRefusal(new ParserError(message, location, ErrorLevel.WARNING))
+          this.setRefusal(new ParserError(unreachableMessage(e), location, ErrorLevel.WARNING))
         }
         if (reloaded) this.renderer.render(false)
         return

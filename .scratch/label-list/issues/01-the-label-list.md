@@ -127,7 +127,9 @@ Landed 2027-01-01, from the review of the pull request.
   than to a line read off the old parse. It no longer goes through `goToLine`; both go through
   `goToCommand`.
 - **A replay that jumps over the label is refused too.** `short` covered only the decisions running
-  out; the label of the branch not taken still landed in the other branch.
+  out; the label of the branch not taken still landed in the other branch. Looking for it past the jump
+  can run the walk into a `jump` to a label that does not exist, which threw out of the click; that is
+  a third reason, `label`, and its message names the label.
 - **A refusal is over once it is not news.** `onJumpRefusedCallbacks` is `onJumpRefusalCallbacks` and
   is called with null when a later jump gets there or the script is parsed again, which takes the
   marker and the message down together. A blur's own jump back to the playhead is not one the author

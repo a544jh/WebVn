@@ -123,6 +123,30 @@ textarea {
   display: flex;
 }
 
+/* The element LabelPanel draws into, under the asset panel - the column's second panel, and the
+   fixed one. **188px is the design canvas's number**, drawn the same way in all twenty editor
+   artboards, and it lands when the canvas arrived: it keeps the asset panel the 520px the canvas
+   draws out of the column's 720px (12px of gap between), and the label list scrolls inside it -
+   about five labels before the scroll, which is what the canvas drew. The 240px this replaces was
+   a judgment call taken while the canvas was unreachable. The same reasoning as the 720px above: a
+   literal, because `--vn-*` is the stage's namespace. */
+#vn-label-panel {
+  flex: none;
+  height: 188px;
+  min-height: 0;
+  display: flex;
+}
+
+/* The jump-mode radios, above the editor's tab bar. They configure how a jump lands - a label click
+   or a gutter click, both of which move the playhead in the editor below - so the strip reads as
+   the editor's own toolbar, and it sits beside the refusal message line in the tools row above:
+   the setting, the report of a refused jump, and the effect, in one strip. Aligned with the
+   editor, and a step closer to the tab bar than to the tools row. */
+#vn-jump-mode {
+  width: 1280px;
+  margin: 0 0 8px;
+}
+
 /* Under the stage rather than under the whole session row, which is where the design canvas puts it:
    the buffers line up with the scene and the column stands clear of them. */
 #vn-editor {

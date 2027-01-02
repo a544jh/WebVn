@@ -23,6 +23,7 @@ export interface AppElements {
   readonly vnDiv: HTMLDivElement
   readonly vnEditorDiv: HTMLDivElement
   readonly vnAssetPanelDiv: HTMLElement
+  readonly vnLabelPanelDiv: HTMLElement
   readonly vnDivContainer?: HTMLElement
 }
 

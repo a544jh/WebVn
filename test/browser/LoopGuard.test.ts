@@ -4,10 +4,12 @@ import { YamlParser } from "../../src/yamlParser/YamlParser"
 import {
   advanceVn,
   createVnRoot,
+  decisionItems,
   mountVn,
   settle,
   startVn,
   StartedVn,
+  startVnWithErrors,
   textBoxText,
   waitFor,
 } from "../helpers/vnHarness"
@@ -15,6 +17,9 @@ import {
 // The loop guard: a story that goes round a `label`/`jump` pair with nothing to stop on. It used to
 // `alert()` - which leaves fullscreen - and throw; it is now the stage's own "Story error", with a way
 // out. .scratch/stage-dialogs/issues/01, drawn on the design canvas's Stage page.
+//
+// And the other way a story cannot go on, which stops in the same dialog: a jump, or an option, to a
+// label that does not exist. docs/adr/0008.
 
 const script = `
 story:
@@ -171,5 +176,94 @@ describe("the loop guard", () => {
 
     expect(storyError(started.root)).toBeNull()
     expect(started.renderer.isMenuOpen()).toBe(false)
+  })
+})
+
+describe("a jump to a label that does not exist", () => {
+  const line = 'The script jumps to "gone", a label that does not exist, so the story cannot continue.'
+  const errorLine = (root: HTMLDivElement): string | null | undefined =>
+    storyError(root)?.querySelector(".vn-stage-dialog-line")?.textContent
+  const goBack = async (started: StartedVn): Promise<void> => {
+    answerButton(started.root, "Go back").click()
+    await waitFor("the error to close", () => storyError(started.root) === null)
+    // the line is drawn again, and a tap while it is being drawn only finishes it
+    await settle()
+  }
+
+  // The jump is the next command, so the tap itself meets it; or a label stands in between, and the
+  // render loop meets it on its own way to the next stop.
+  it.each([
+    ["the tap meets", "  - jump: gone\n"],
+    ["the render loop meets", "  - label: here\n  - jump: gone\n"],
+  ])("stops the story where %s it, rather than going on to the next line", async (_, jump) => {
+    const started = await startVnWithErrors(`story:\n  - one\n  - two\n${jump}  - never\n`)
+    await advanceVn(started)
+    const path = started.player.path.toShorthandPath()
+
+    started.renderer.advance()
+    await waitFor("the Story error", () => storyError(started.root) !== null)
+    expect(errorLine(started.root)).toBe(line)
+    expect(textBoxText(started.root)).toBe("two")
+
+    await goBack(started)
+    expect(textBoxText(started.root)).toBe("two")
+    expect(started.player.path.toShorthandPath()).toEqual(path)
+
+    // still there on the next tap, and the other way out works as well
+    started.renderer.advance()
+    await waitFor("the Story error again", () => storyError(started.root) !== null)
+    answerButton(started.root, "Start over").click()
+    await waitFor("the story to start over", () => textBoxText(started.root) === "one")
+    expect(storyError(started.root)).toBeNull()
+  })
+
+  // The picked option has blinked and the stage has stopped listening to the decision by then.
+  it("stops at an option that goes to one, and takes another answer after Go back", async () => {
+    const started = await startVnWithErrors(`story:
+  - one
+  - decision:
+    - Bad:
+        jump: gone
+    - Good:
+        jump: here
+  - label: here
+  - arrived
+`)
+    started.renderer.advance()
+    await waitFor("the decision", () => decisionItems(started.root).length === 2)
+    await settle()
+    decisionItems(started.root)[0].click()
+    await waitFor("the Story error", () => storyError(started.root) !== null)
+    expect(errorLine(started.root)).toBe(line)
+    expect(started.player.path.getDecisions()).toEqual([])
+
+    await goBack(started)
+    decisionItems(started.root)[1].click()
+    await waitFor("the other answer", () => textBoxText(started.root) === "arrived")
+    expect(started.player.path.getDecisions()).toEqual([1])
+  })
+
+  it("is shown the same way when skip mode and the scroll wheel walk into it", async () => {
+    const started = await startVnWithErrors("story:\n  - one\n  - jump: gone\n  - never\n", { actions: true })
+    started.renderer.advance()
+    await waitFor("the Story error", () => storyError(started.root) !== null)
+    await goBack(started)
+
+    started.renderer.enterSkipMode()
+    await waitFor("the Story error from skip mode", () => storyError(started.root) !== null)
+    expect(started.renderer.skipMode).toBe(false)
+    await goBack(started)
+
+    started.root.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true }))
+    await waitFor("the Story error from the wheel", () => storyError(started.root) !== null)
+  })
+
+  it("greys out Go back when it comes before the first stop", async () => {
+    const root = createVnRoot({ actions: true })
+    const [state] = YamlParser.parseStory("story:\n  - jump: gone\n  - never\n", TEST_MANIFEST)
+    mountVn(root, state)
+    await waitFor("the Story error", () => storyError(root) !== null)
+    expect(errorLine(root)).toBe(line)
+    expect(answerButton(root, "Go back").getAttribute("aria-disabled")).toBe("true")
   })
 })

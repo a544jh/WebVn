@@ -4,6 +4,7 @@ import { loadSaveData } from "./core/save"
 import { DomRenderer } from "./domRenderer/DomRenderer"
 import { AssetPanel } from "./editor/assetPanel"
 import { VnEditor } from "./editor/editor"
+import { LabelPanel } from "./editor/labelPanel"
 import { OpfsAssetResolver } from "./storage/OpfsAssetResolver"
 import { isSupported } from "./storage/opfs"
 import { areLocksSupported, ProjectLock, takeProjectLock } from "./storage/projectLock"
@@ -53,6 +54,9 @@ export interface BootedEditor {
   // The column beside the stage. Built here because this is the session's composition root and the
   // panel needs three of the things it already holds; exposed because a test asserts on it.
   readonly assetPanel: AssetPanel
+  // The column's second panel, under the asset one. Same reasoning, and the same three things -
+  // minus the resolver, which the label list has no use for.
+  readonly labelPanel: LabelPanel
   readonly storing: ProjectStoring
   // The last step, handed back rather than taken, so a caller can finish wiring before the buffers
   // are filled: the export gate has to be listening before the load reports how the manifest fared.
@@ -75,6 +79,8 @@ export interface EditorElements {
   // an absent element would be a session with no panel in it and nothing saying so, and there are
   // only two construction sites - the entry point and the test harness.
   readonly vnAssetPanelDiv: HTMLElement
+  // The label panel's root, under it in the same column, for the same reason.
+  readonly vnLabelPanelDiv: HTMLElement
   readonly vnDivContainer?: HTMLElement
 }
 
@@ -209,6 +215,11 @@ export const bootEditor = async (
     },
   })
 
+  // After the asset panel, because it is the column's second panel and reads the state the editor
+  // fills. It draws on every render - the label set changes on a reparse and the current label on
+  // every move - which is why it takes the renderer rather than subscribing to the editor.
+  const labelPanel = new LabelPanel(elements.vnLabelPanelDiv, { player, editor, renderer })
+
   // Storing, in the few lines it takes: the editor says what changed, the storer writes it, and the
   // editor shows what the storer reports. Neither imports the other, and this wiring is also what
   // stops `StoreState` and `BufferName`, spelled once on each side, drifting apart in silence.
@@ -228,6 +239,7 @@ export const bootEditor = async (
     renderer,
     editor,
     assetPanel,
+    labelPanel,
     storing,
     openProject: () => editor.loadProject(manifestText, scriptText),
     close: async () => {
@@ -238,9 +250,10 @@ export const bootEditor = async (
       // Leaves the vn root holding the markup it was handed - the action bar is part of the page,
       // not part of the session - so the next renderer over the same element finds it.
       renderer.teardown()
-      // Its root is page markup that outlives every session, so the panel empties what it drew and
-      // takes its listeners off rather than leaving a stopped view answering clicks.
+      // Their roots are page markup that outlives every session, so both panels empty what they
+      // drew and take their listeners off rather than leaving stopped views answering clicks.
       assetPanel.stop()
+      labelPanel.stop()
       // The editor filled this one entirely, so emptying it is what "one editor after a remount"
       // means. CodeMirror keeps its DOM inside the wrapper it was given.
       elements.vnEditorDiv.innerHTML = ""

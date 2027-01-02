@@ -37,10 +37,11 @@
             </div>
           </div>
         </div>
-        <!-- Two stacked panels, of which one exists: the asset panel takes the remaining height and
-             the label list (.scratch/label-list/) lands above or below it as a fixed one. -->
+        <!-- Two stacked panels: the asset panel takes the remaining height, and the label list
+             (.scratch/label-list/) sits under it as a fixed one. -->
         <div id="vn-session-column">
           <div id="vn-asset-panel"></div>
+          <div id="vn-label-panel"></div>
         </div>
       </div>
       <!-- What the session can do with the project that is open. "Export ZIP" names the format
@@ -53,14 +54,14 @@
         <button id="vn-btn-copy-player-link" class="vn-chrome-button" type="button">Copy player link</button>
         <button id="vn-btn-export-zip" class="vn-chrome-button" type="button">Export ZIP</button>
         <button id="vn-btn-publish" class="vn-chrome-button" type="button">Publish</button>
-        <span id="vn-btn-copy-player-link-message"></span>
+        <span id="vn-session-message"></span>
       </div>
-      <div id="vn-editor"></div>
       <div id="vn-jump-mode">
         Jump mode:
         <label>replay <input type="radio" name="vn-jump-mode" value="replay" checked /></label>
         <label>direct <input type="radio" name="vn-jump-mode" value="direct" /></label>
       </div>
+      <div id="vn-editor"></div>
       <div id="vn-state"></div>
       <div id="vn-variables"></div>
     </div>

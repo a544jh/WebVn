@@ -43,6 +43,7 @@ let elements: {
   vnDiv: HTMLDivElement
   vnEditorDiv: HTMLDivElement
   vnAssetPanelDiv: HTMLDivElement
+  vnLabelPanelDiv: HTMLDivElement
 }
 
 // The shape src/index.html has: a picker div, and a session div that starts `hidden` with the stage
@@ -64,10 +65,11 @@ const mountPage = (): void => {
 
   const vnEditorDiv = document.createElement("div")
   const vnAssetPanelDiv = document.createElement("div")
-  sessionDiv.append(vnDiv, vnEditorDiv, vnAssetPanelDiv)
+  const vnLabelPanelDiv = document.createElement("div")
+  sessionDiv.append(vnDiv, vnEditorDiv, vnAssetPanelDiv, vnLabelPanelDiv)
   document.body.append(pickerDiv, sessionDiv)
 
-  elements = { pickerDiv, sessionDiv, vnDiv, vnEditorDiv, vnAssetPanelDiv }
+  elements = { pickerDiv, sessionDiv, vnDiv, vnEditorDiv, vnAssetPanelDiv, vnLabelPanelDiv }
 }
 
 // The address bar the shell in the test is driving. A fake rather than the real one: this suite runs

@@ -1,6 +1,6 @@
 import { z, ZodError } from "zod"
 import { MissingLabelError, VnPlayerState } from "../../state"
-import { Command } from "../Command"
+import { Command, JumpTarget } from "../Command"
 import { ErrorLevel, ParserError, registerCommandHandler, SourceLocation } from "../Parser"
 import { BooleanExpression, parseBooleanExpression } from "./booleanExpression"
 
@@ -18,6 +18,10 @@ const JumpCommandSchema = z.union([
 export class Jump extends Command {
   constructor(location: SourceLocation, public targetLabel: string, public condition?: BooleanExpression) {
     super(location)
+  }
+
+  public jumpTargets(): JumpTarget[] {
+    return [{ label: this.targetLabel }]
   }
 
   public apply(state: VnPlayerState): VnPlayerState {

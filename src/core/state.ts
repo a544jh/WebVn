@@ -192,8 +192,9 @@ export class EndlessLoopError extends Error {
   }
 }
 
-// A jump, or a decision's option, names a label the story does not have. Nothing checks that when the
-// script is parsed, so it surfaces when the command is applied.
+// A jump, or a decision's option, names a label the story does not have. The author is told when the
+// script is parsed (controlFlow/jumpTargets.ts), and the command is left in the story, so this is what
+// playing into it runs into: the renderer catches it and shows its "Story error", as it does for a loop.
 export class MissingLabelError extends Error {
   constructor(public readonly label: string) {
     super("Target label does not exist.")
@@ -211,11 +212,23 @@ export class IncompatibleSaveError extends Error {
   }
 }
 
-// A replay jump that cannot reach its target by replaying from the beginning, because the story goes
-// round a loop on the way there. The jump is refused, so the player stays where it was.
+// A replay jump that cannot reach its target by replaying from the beginning. Three ways: the story
+// goes round a loop on the way there ("loop"), it jumps to a label it does not have ("label"), or the
+// playthrough never passes the target ("short") - the recorded decisions run out before it, or the
+// story jumps over it and ends. The jump is refused whichever it is, so the player stays where it was.
+// The error carries the reason because the editor says the three in different words.
+export type ReplayRefusal = "loop" | "label" | "short"
+
+const REFUSALS: Record<ReplayRefusal, string> = {
+  loop: "the story loops on the way there",
+  label: "the story jumps to a label it does not have on the way there",
+  short: "this playthrough does not pass it",
+}
+
 export class UnreachableCommandError extends Error {
-  constructor(cmdIndex: number) {
-    super(`Command ${cmdIndex} is not reached by replaying: the story loops on the way there`)
+  // `missingLabel` is the name of the label that is not there, when that is the reason.
+  constructor(cmdIndex: number, public readonly reason: ReplayRefusal, public readonly missingLabel?: string) {
+    super(`Command ${cmdIndex} is not reached by replaying: ${REFUSALS[reason]}`)
     this.name = "UnreachableCommandError"
   }
 }
@@ -330,6 +343,11 @@ function goToCommandDirect(cmdIndex: number, state: VnPlayerState): VnPlayerStat
 // that does not stop is not somewhere a player can ever be parked, and an advance in a path runs to
 // the next stop, so stopping short would be both an unreachable state and an unrepresentable one.
 //
+// **Reached means the target itself was applied**, not that the index has got past it: a jump forward
+// over the target leaves the index past a line this playthrough never ran, and landing there put the
+// playhead in some other label's section with nothing to say so. So the walk carries on - the story may
+// yet come back to it - and is refused if it runs out first.
+//
 // Returns the path it walked, so the jump leaves the player somewhere the path describes for real:
 // undo pops one action and replays like any other, and the session stays saveable.
 function goToCommandByReplay(
@@ -340,7 +358,10 @@ function goToCommandByReplay(
   try {
     return replayToCommand(cmdIndex, startingState, decisions)
   } catch (e) {
-    if (e instanceof EndlessLoopError) throw new UnreachableCommandError(cmdIndex)
+    if (e instanceof EndlessLoopError) throw new UnreachableCommandError(cmdIndex, "loop")
+    // Anywhere on the walk, which runs on past a target the story jumps over - so this can be a jump
+    // further on than the line that was asked for.
+    if (e instanceof MissingLabelError) throw new UnreachableCommandError(cmdIndex, "label", e.label)
     throw e
   }
 }
@@ -354,9 +375,16 @@ function goToCommandByReplay(
 const position = (state: VnPlayerState): string => `${state.commandIndex} ${JSON.stringify(state.variables)}`
 
 function replayToCommand(cmdIndex: number, startingState: VnPlayerState, decisions: number[]): [VnPlayerState, VnPath] {
+  // one step of the walk, noticing the target as it goes by
+  let reached = false
+  const step = (from: VnPlayerState): VnPlayerState => {
+    if (from.commandIndex === cmdIndex - 1) reached = true
+    return advance(from)
+  }
+
   let path = VnPath.emptyPath()
   // the automatic run to the first stop is not part of the path
-  let state = runToStop(startingState)
+  let state = runToStop(startingState, step)
   if (cmdIndex < 1 || cmdIndex > startingState.commands.length) {
     return [state, path]
   }
@@ -365,43 +393,44 @@ function replayToCommand(cmdIndex: number, startingState: VnPlayerState, decisio
   let steps = 0
   // the stops visited since the last decision answered: one seen again is a loop
   let visited = new Set<string>()
-  while (state.commandIndex < cmdIndex) {
+  while (!reached) {
     if (state.decision !== null) {
-      // no recorded answer for this one, so this is as far as the decisions can take us. Landing
-      // here beats throwing the way MakeDecision.perform does: that replays a path which is broken
-      // if it diverges, while this is speculative reuse, and the position marker shows the author
-      // where it stopped.
-      if (nextDecision >= decisions.length) break
+      // No recorded answer for this one: the decisions cannot take us any further, and the target is
+      // somewhere they do not reach. Refused the way a loop is, rather than landed on: the walk used
+      // to stop here and hand back the decision state as if it had arrived, which puts the playhead
+      // somewhere that is not the line the author clicked, with no mark to say so.
+      if (nextDecision >= decisions.length) throw new UnreachableCommandError(cmdIndex, "short")
       const id = decisions[nextDecision++]
       const decided = makeDecision(id, state)
       // Should not happen: getReplayableDecisions hands over only the decisions made before the
       // first direct jump, which a replay from the same starting state meets in the same order. If
-      // some future path shape gets one through anyway, stop rather than trust a mismatched answer.
-      if (decided === state) break
+      // some future path shape gets one through anyway, refuse rather than trust a mismatched answer.
+      if (decided === state) throw new UnreachableCommandError(cmdIndex, "short")
       path = path.makeDecision(id)
       // the run from the decision to the next stop is automatic, not a recorded advance
-      state = advanceUntilStop(decided)
+      state = advanceUntilStop(decided, step)
       visited = new Set()
       continue
     }
 
     visited.add(position(state))
     const before = state
-    state = advanceUntilStop(state)
+    state = advanceUntilStop(state, step)
     // the story has nowhere left to go: the target is somewhere this playthrough does not pass
-    if (!appliedAny(before, state)) break
+    if (!appliedAny(before, state)) throw new UnreachableCommandError(cmdIndex, "short")
     path = path.advance()
-    if (visited.has(position(state)) || ++steps > LOOP_LIMIT) throw new UnreachableCommandError(cmdIndex)
+    if (visited.has(position(state)) || ++steps > LOOP_LIMIT) throw new UnreachableCommandError(cmdIndex, "loop")
   }
 
   return [state, path]
 }
 
-function advanceUntilStop(state: VnPlayerState): VnPlayerState {
+// `step` is `advance` unless the walk has something to watch for on the way - see `replayToCommand`.
+function advanceUntilStop(state: VnPlayerState, step = advance): VnPlayerState {
   let advances = 0
-  state = advance(state)
+  state = step(state)
   while (!state.stopAfterRender) {
-    state = advance(state)
+    state = step(state)
     advances++
     if (advances > LOOP_LIMIT) throw new EndlessLoopError()
   }
@@ -410,10 +439,10 @@ function advanceUntilStop(state: VnPlayerState): VnPlayerState {
 
 // The unrecorded "auto-run" the renderer performs: advance only if not already stopped.
 // (advanceUntilStop always forces one step - that is a recorded user advance.)
-function runToStop(state: VnPlayerState): VnPlayerState {
+function runToStop(state: VnPlayerState, step = advance): VnPlayerState {
   let advances = 0
   while (!state.stopAfterRender) {
-    state = advance(state)
+    state = step(state)
     advances++
     if (advances > LOOP_LIMIT) throw new EndlessLoopError()
   }

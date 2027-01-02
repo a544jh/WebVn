@@ -16,7 +16,7 @@ import { exportProject } from "./storage/archive"
 import { AppShell } from "./AppShell"
 import { browserNavigation } from "./projectUrl"
 import { pageFolder, PUBLISHED_PLAYER_FOLDER } from "./publishedFolder"
-import { face, gateOnManifest, wirePublish } from "./sessionTools"
+import { face, gateOnManifest, wireJumpRefusal, wirePublish } from "./sessionTools"
 
 declare global {
   interface Window {
@@ -31,6 +31,7 @@ const vnDivContainer = document.getElementById("vn-div-container") as HTMLDivEle
 const vnDiv = document.getElementById("vn-div") as HTMLDivElement
 const vnEditorDiv = document.getElementById("vn-editor") as HTMLDivElement
 const vnAssetPanelDiv = document.getElementById("vn-asset-panel") as HTMLDivElement
+const vnLabelPanelDiv = document.getElementById("vn-label-panel") as HTMLDivElement
 const backButton = document.getElementById("vn-btn-back") as HTMLButtonElement
 const sessionTitle = document.getElementById("vn-session-title") as HTMLSpanElement
 
@@ -43,7 +44,7 @@ let wiring = new AbortController()
 // self-boots on import and looks its elements up by id, so nothing can exercise it, and the ordering
 // that swap depends on is load-bearing. What is left here is what a test could not run anyway.
 const shell = new AppShell(
-  { pickerDiv, sessionDiv, vnDiv, vnEditorDiv, vnAssetPanelDiv, vnDivContainer },
+  { pickerDiv, sessionDiv, vnDiv, vnEditorDiv, vnAssetPanelDiv, vnLabelPanelDiv, vnDivContainer },
   {
     onOpen: (booted) => {
       const { player, renderer, editor } = booted
@@ -56,6 +57,7 @@ const shell = new AppShell(
       wiring = new AbortController()
       wireDebugPanel(player, renderer)
       wireJumpMode(editor)
+      wireJumpRefusal(editor, document.getElementById("vn-session-message") as HTMLSpanElement)
       wireFullscreen(renderer)
       wireCopyPlayerLink(editor)
       wireExportZip(booted)
@@ -111,6 +113,17 @@ function refuseToLoad(reason: string, details?: unknown): void {
 }
 
 function wireJumpMode(editor: VnEditor): void {
+  // The radio is page markup and outlives any one session; the editor is minted fresh at its
+  // `replay` default on every boot. So the page's state is read into the editor here, not only
+  // listened for: a refresh in Firefox restores the checked radio before any script runs -
+  // measured, the inline script already sees the restored value - and that restoration fires no
+  // change event, so a listener-only wiring left the radio saying direct over an editor set to
+  // replay, which is the desync reported from Firefox. Back to projects and back in has the same
+  // shape within a page: a new editor meets a radio still wearing the last mode the author chose.
+  // The radio is what the author can see, so it is the one that wins.
+  const checked = document.querySelector<HTMLInputElement>('input[name="vn-jump-mode"]:checked')
+  if (checked !== null) editor.setJumpMode(checked.value as JumpMode)
+
   document.getElementById("vn-jump-mode")?.addEventListener(
     "change",
     (e) => {
@@ -133,7 +146,7 @@ function wireFullscreen(renderer: DomRenderer): void {
 // entry reserves that word for the archive, which carries the assets, and this button now sits
 // beside the one that is the archive - which is what turned a tidy-up into a rename.
 function wireCopyPlayerLink(editor: VnEditor): void {
-  const message = document.getElementById("vn-btn-copy-player-link-message") as HTMLSpanElement
+  const message = document.getElementById("vn-session-message") as HTMLSpanElement
   const button = document.getElementById("vn-btn-copy-player-link") as HTMLButtonElement
   face(button, "link", "Copy player link")
 
@@ -172,7 +185,7 @@ function wireCopyPlayerLink(editor: VnEditor): void {
 // this project's, and `takeProjectLock` is `ifAvailable`, so asking again would refuse us against
 // ourselves.
 function wireExportZip(session: BootedEditor): void {
-  const message = document.getElementById("vn-btn-copy-player-link-message") as HTMLSpanElement
+  const message = document.getElementById("vn-session-message") as HTMLSpanElement
   const button = document.getElementById("vn-btn-export-zip") as HTMLButtonElement
   face(button, "upload", "Export ZIP")
 

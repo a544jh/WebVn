@@ -1,6 +1,6 @@
 import { Renderer } from "../Renderer"
 import { VnPlayer } from "../core/player"
-import { EndlessLoopError, LOOP_LIMIT, State, VnPlayerState } from "../core/state"
+import { EndlessLoopError, LOOP_LIMIT, MissingLabelError, State, VnPlayerState } from "../core/state"
 import { TextBoxRenderer } from "./TextBoxRenderer"
 
 import "./animations.css"
@@ -73,7 +73,7 @@ export class DomRenderer implements Renderer {
   // Backs the stage dialog that is up out of it, answering null - see `ask`. Null when none is up.
   private dismissDialog: (() => void) | null = null
 
-  // The loop guard's error is up. The story cannot move from here, so the menu it sits in will not
+  // The stage's Story error is up. The story cannot move from here, so the menu it sits in will not
   // close on a right-click, and the next render - whoever asks for it - takes it down.
   private stuck = false
 
@@ -253,7 +253,7 @@ export class DomRenderer implements Renderer {
 
   public render(animate: boolean): void {
     if (this.torn) return
-    // The loop guard's error describes the frame the story stopped on. A render paints a new one -
+    // The Story error describes the frame the story stopped on. A render paints a new one -
     // Go back, Start over, or the editor reloading the script the author just fixed - so it goes.
     if (this.stuck) this.closeMenu()
     // A new render supersedes any render still waiting on animations. Its completion
@@ -310,7 +310,7 @@ export class DomRenderer implements Renderer {
           this.showLoopError()
           return
         }
-        this.player.advance()
+        if (!this.walkOrStop(() => this.player.advance())) return
         this.render(animate)
       }
     })
@@ -360,16 +360,6 @@ export class DomRenderer implements Renderer {
 
   // The loop guard, which replaces an `alert()`. Reached three ways: the render loop's own count
   // above, and the walks skip mode and the scroll wheel make, which throw an EndlessLoopError.
-  //
-  // In an empty menu, so the stage under it is dimmed and takes no taps - a tap would run the same
-  // loop again. Two ways out:
-  // - Go back. From the render loop the player is mid-loop, and since `VnPlayer.advance` records only
-  //   an advance made from a stop, one undo pops the reader's advance into the loop and lands on the
-  //   line they last read. From a walk that threw, the player never moved, so the line on screen is
-  //   that line already. Greyed out when there is nothing to go back to: undoing an empty path replays
-  //   from the top, which is the loop again.
-  // - Start over, from the top. `loadState` keeps `seenCommands`, so skip mode runs back to where the
-  //   reader was.
   private showLoopError(): void {
     const jump = State.loopJump(this.player.state)
     const at = jump === null ? undefined : this.player.state.commands[jump].getSourceLocation()
@@ -378,36 +368,61 @@ export class DomRenderer implements Renderer {
         (at === undefined ? "" : `, going round at the jump on line ${at.startLine} of the script`)
     )
     this.onLoopCallbacks.forEach((cb) => cb(jump))
+    this.showStoryError("The script loops endlessly here, so the story cannot continue.")
+  }
 
+  // A jump, or the option just picked, goes to a label the story does not have. Nothing to tell the
+  // editor: the parse has marked that line already.
+  private showMissingLabelError(label: string): void {
+    console.error(`The story jumps to "${label}", a label it does not have`)
+    this.showStoryError(`The script jumps to "${label}", a label that does not exist, so the story cannot continue.`)
+  }
+
+  // The story cannot go on from here, and it is the script's fault rather than the reader's.
+  //
+  // In an empty menu, so the stage under it is dimmed and takes no taps - a tap would run into the
+  // same thing again. Two ways out:
+  // - Go back. From the render loop the player is on its way between two stops, and since
+  //   `VnPlayer.advance` records only an advance made from a stop, one undo pops the reader's last
+  //   advance or answer and lands on the line they last read. From a step that threw, the player never
+  //   moved, so that line is where it still is, and it is drawn again: an option that was picked has
+  //   played its blink, and the decision has to take another. Greyed out when there is nothing to go
+  //   back to: undoing an empty path replays from the top, which is the same error again.
+  // - Start over, from the top. `loadState` keeps `seenCommands`, so skip mode runs back to where the
+  //   reader was.
+  private showStoryError(line: string): void {
     const moved = !this.player.state.stopAfterRender
     const canGoBack = !moved || this.player.path.getActions().length > 0
     this.showMenu(() => undefined)
     this.stuck = true
     void this.ask({
       title: "Story error",
-      line: "The script loops endlessly here, so the story cannot continue.",
+      line,
       answers: [{ label: "Go back", disabled: !canGoBack }, { label: "Start over" }],
     }).then((answer) => {
       if (answer === null) return
       this.closeMenu()
       if (answer === 0) {
         if (moved) this.undo()
+        else this.render(false)
       } else {
         this.loadStory(this.player.startingState, true)
       }
     })
   }
 
-  // Runs one of the player's walks to a stop, showing the loop guard's error instead if it gave up on
-  // a loop. Anything else it throws is a bug, and is let through as one.
+  // Runs one of the player's steps, showing a Story error instead if the story is broken there: it gave
+  // up on a loop, or jumps to a label it does not have. Anything else it throws is a bug, and is let
+  // through as one.
   private walkOrStop(walk: () => void): boolean {
     try {
       walk()
       return true
     } catch (e) {
-      if (!(e instanceof EndlessLoopError)) throw e
+      if (!(e instanceof EndlessLoopError || e instanceof MissingLabelError)) throw e
       this.skipMode = false
-      this.showLoopError()
+      if (e instanceof MissingLabelError) this.showMissingLabelError(e.label)
+      else this.showLoopError()
       return false
     }
   }
@@ -416,7 +431,7 @@ export class DomRenderer implements Renderer {
     if (this.ignoreInputs) return
     this.consecutiveCommands = 0
     if (this.finished) {
-      this.player.advance()
+      if (!this.walkOrStop(() => this.player.advance())) return
       this.render(true)
     } else {
       this.render(false)
@@ -427,7 +442,7 @@ export class DomRenderer implements Renderer {
 
   public makeDecision(id: number): void {
     this.consecutiveCommands = 0
-    this.player.makeDecision(id)
+    if (!this.walkOrStop(() => this.player.makeDecision(id))) return
     this.render(true)
   }
 

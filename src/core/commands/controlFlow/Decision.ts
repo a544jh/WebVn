@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { DecisionItem, VnPlayerState } from "../../state"
-import { Command } from "../Command"
+import { Command, JumpTarget } from "../Command"
 import { makeZodCmdHandler, registerCommandHandler, SourceLocation } from "../Parser"
 
 const DecisionCommandSchema = z
@@ -24,6 +24,10 @@ export class Decision extends Command {
   constructor(location: SourceLocation, cmd: DecisionCommand) {
     super(location)
     this.items = cmd
+  }
+
+  public jumpTargets(): JumpTarget[] {
+    return this.items.map((item) => ({ label: item.jumpLabel, option: item.title }))
   }
 
   public apply(state: VnPlayerState): VnPlayerState {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { loadSaveData } from "../../src/core/save"
 import { loadMenu, saveMenu } from "../../src/domRenderer/menus/SaveLoadMenu"
 import { TEST_MANIFEST } from "../helpers/testManifest"
-import { advanceVn, startVn, StartedVn, textBoxText } from "../helpers/vnHarness"
+import { advanceVn, startVn, startVnWithErrors, StartedVn, textBoxText } from "../helpers/vnHarness"
 import { YamlParser } from "../../src/yamlParser/YamlParser"
 
 // The Save and Load menus ask their questions on the stage, and a save that will not load says so.
@@ -91,10 +91,10 @@ describe("the Load menu", () => {
     expect(dialog(started.root)).toBeNull()
   })
 
-  // Nothing checks a jump's label when the script is parsed. A save whose replay met one that is gone
+  // The story still plays up to a jump whose label is gone. A save whose replay met one
   // threw a plain Error out of the draw, and neither menu would open at all.
   it("still opens when a save's replay jumps to a label that is gone", async () => {
-    const started = await startVn("story:\n  - s1\n  - jump: gone\n  - s2\n")
+    const started = await startVnWithErrors("story:\n  - s1\n  - jump: gone\n  - s2\n")
     started.player.saves.push({ timestamp: Date.UTC(2026, 9, 1), path: [1] })
     started.renderer.showMenu(loadMenu)
 

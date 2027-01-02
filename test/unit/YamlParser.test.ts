@@ -82,3 +82,41 @@ story:
     expect(state.commands).toHaveLength(1)
   })
 })
+
+// A duplicate label used to throw a bare Error out of the parser, taking the whole parse - and the
+// editor's parse-on-keystroke chain with it. The story comes back playable either way: the first
+// definition wins, and each duplicate reports at its own line, at WARNING - the tab's own rule says
+// red is a story that could not be built, and this one builds.
+describe("YamlParser duplicate labels", () => {
+  it("returns a playable story and reports the duplicate at its own line", () => {
+    const [state, errors] = parse(`
+story:
+  - label: start
+  - first
+  - label: start
+  - second
+`)
+    expect(state.labels).toEqual({ start: 0 })
+    expect(errors).toHaveLength(1)
+    expect(errors[0].level).toBe(ErrorLevel.WARNING)
+    expect(errors[0].message).toContain("Label start is already defined at line 3.")
+    expect(errors[0].location.startLine).toBe(5)
+  })
+})
+
+// The map is built with Object.create(null) for this: a plain `{}` answers `constructor` from its
+// prototype, which would read as an already-defined label and throw out of the parser.
+describe("YamlParser labels named after Object.prototype members", () => {
+  it("treats them as ordinary names", () => {
+    const [state, errors] = parse(`
+story:
+  - label: constructor
+  - first
+  - label: toString
+  - second
+`)
+    expect(errors).toEqual([])
+    expect(state.labels["constructor"]).toBe(0)
+    expect(state.labels["toString"]).toBe(2)
+  })
+})

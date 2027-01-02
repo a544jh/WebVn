@@ -38,12 +38,24 @@ const BUFFER_LABELS: Record<BufferName, string> = {
 // manifest is what you go to when the story needs something it does not have yet.
 const INITIAL_BUFFER: BufferName = "script"
 
-// The two things the gutter says about a loop. The first is marked on the jump when the stage shows
-// its Story error; the second on a line a replay jump was refused, because the story goes round a
-// loop before it gets there. Direct mode does not replay, so it still goes there.
+// The two things the gutter says about a loop, and the refused replay jump that follows from one.
+// The first is marked on the jump when the stage shows its Story error; the second on a line a
+// replay jump was refused. Direct mode does not replay, so it still goes there - which is why every
+// wording ends by saying so.
 const LOOP_MESSAGE = "This jump goes round a loop with nothing to stop on, so the story cannot continue"
-const UNREACHABLE_MESSAGE =
-  "A replay never reaches this line: the story goes round a loop on the way. A direct jump still goes here"
+// Three wordings for a refused replay jump, because the three reasons are different facts even though
+// a direct jump gets there whichever it is: the story goes round a loop on the way, it jumps to a label
+// it does not have - named, because the line that jumps is not the line this is marked on - or the
+// playthrough does not pass the line, because the recorded decisions run out before it or the story
+// jumps over it.
+const unreachableMessage = ({ reason, missingLabel }: UnreachableCommandError): string => {
+  const why = {
+    loop: "the story goes round a loop on the way",
+    label: `on the way the story jumps to "${missingLabel}", a label it does not have`,
+    short: "this playthrough does not pass it",
+  }[reason]
+  return `A replay never reaches this line: ${why}. A direct jump still goes here`
+}
 
 // Whether the author's project is in the store. Per project rather than per buffer: both buffers go
 // to one store, and an author thinks "is my project stored", not "is my manifest stored".
@@ -160,6 +172,17 @@ export class VnEditor {
   // never asked for. Nothing else distinguishes them: the text is the same shape either way.
   public onBufferChangeCallbacks: Array<(buffer: BufferName, text: string, typed: boolean) => void> = []
 
+  // A replay jump the path cannot reach, in the wording the reason earns. The gutter marker and the
+  // orange tab say the same thing, but quietly - against the script line, while an author who clicked
+  // a label in the panel is often looking at the stage or the list, not the gutter, and the refusal
+  // read as "nothing happened". So the sentence also goes out here, for the host to say out loud:
+  // the message line beside the tool buttons is the session's one-sentence surface, and the editor
+  // does not reach for markup outside its own root. Same division as the two callbacks above.
+  //
+  // Called with null once the refusal is no longer news - see `setRefusal` - because a sentence left
+  // standing says a line cannot be reached while the playhead sits on it.
+  public onJumpRefusalCallbacks: Array<(refusal: string | null) => void> = []
+
   // The indicator above the buffer's right corner. Owned here because it is a pixel in the tab bar;
   // driven from outside, because what it reports is a write this class knows nothing about.
   private storeStateElem: HTMLSpanElement
@@ -168,6 +191,13 @@ export class VnEditor {
   // rather than only added to: `reloadAssets` is the one caller that has to take a marker *off*, and
   // a gutter can only forget one by being cleared - after which the parse problems have to go back.
   private manifestProblems: ParserError[] = []
+
+  // The same for the script, in the three parts that come and go separately: what the last parse said,
+  // the loop the stage ran into, and the last jump that was refused. A refusal shares its line's one
+  // gutter slot with whatever the parse said there, so taking it off means putting the rest back.
+  private scriptProblems: ParserError[] = []
+  private loopProblem: ParserError | null = null
+  private refusal: ParserError | null = null
 
   // The declarations whose file the last asset load could not find. Kept because two readers want
   // the same list from one load - the manifest gutter, which marks the line that declared each, and
@@ -197,7 +227,8 @@ export class VnEditor {
       if (jumpIndex === null) return
       const location = this.player.state.commands[jumpIndex]?.getSourceLocation()
       if (location === undefined) return
-      this.markErrors("script", [new ParserError(LOOP_MESSAGE, location, ErrorLevel.ERROR)])
+      this.loopProblem = new ParserError(LOOP_MESSAGE, location, ErrorLevel.ERROR)
+      this.markErrors("script", [this.loopProblem])
     })
 
     // **The playhead's marker and cursor follow the frames an author can see, not every frame the
@@ -239,15 +270,18 @@ export class VnEditor {
       // The manifest's gutter holds error markers and nothing to jump to.
       if (this.activeBuffer !== "script") return
       line = line + 1 // codemirror line is zero based
-      this.goToLine(line)
+      this.goToLine(line, true)
     })
     this.vnEditor.on("blur", () => {
       if (this.activeBuffer === "manifest") {
         void this.adoptManifest()
         return
       }
+      // Not a jump the author asked for, only the preview catching up with the buffer - so it is not
+      // one to report when the replay cannot get there. An edit above the playhead that adds a
+      // decision is enough for that, and there is nothing wrong with the script.
       const location = getCurrentLocation(this.player)
-      if (location !== null) this.goToLine(location.startLine)
+      if (location !== null) this.goToLine(location.startLine, false)
     })
     // Which buffer changed comes from the doc, not from `activeBuffer`: they agree today, but the
     // active tab is UI state and the doc is the thing that actually changed.
@@ -272,8 +306,10 @@ export class VnEditor {
   // which loads it as a fresh story.
   private parseDocument(): VnPlayerState {
     const [state, errors] = this.parser.parseStory(this.scriptDoc.getValue(), this.manifest)
-    this.clearMarkers("script")
-    this.markErrors("script", errors)
+    this.scriptProblems = errors
+    this.loopProblem = null
+    this.setRefusal(null)
+    this.markScript()
 
     this.scriptDoc.markClean()
     return state
@@ -606,8 +642,9 @@ export class VnEditor {
   // its gutter rather than a second signal to keep in sync with it, and one rule says the right
   // thing in both buffers. On the manifest, red is a buffer that did not parse and was therefore
   // never adopted, so the preview is running a *different* manifest; orange is one adopted with a
-  // file missing under it. On the script, red is a story that could not be built as written and
-  // orange one built with lines that do nothing.
+  // file missing under it. On the script, red is a story that could not be built as written, or that
+  // cannot be played past the line marked - a loop, or a jump to a label it does not have - and orange
+  // one built with lines that do nothing.
   //
   // A tab is the only sign visible from the other buffer, which is why the script needs one at all:
   // since docs/adr/0004-an-undeclared-reference-neutralizes-its-command.md, fixing an id the script
@@ -626,20 +663,43 @@ export class VnEditor {
     this.onManifestStateChangeCallbacks.forEach((cb) => cb())
   }
 
-  private goToLine(line: number) {
-    // Reloading rather than loading keeps the choices made so far, so the replay jump below still
-    // has decisions to follow. They are truncated to what still replays, because this method does
-    // not always reach the jump - clicking a line that holds no command returns before it - and a
-    // path left describing the old script would be waiting to break the next undo.
-    const reloaded = !this.scriptDoc.isClean()
-    if (reloaded) {
-      this.player.reloadStory(this.parseDocument())
-    }
-    const commandIndex = this.player.state.commands.findIndex((cmd) => {
+  // The label list's click handler, and the reason it lives here rather than in the panel: the panel
+  // should name a label, not a position, and `state.labels` is the map that turns one into the
+  // other.
+  //
+  // **A dirty buffer is reloaded before the name is looked up**, so the label is found where it is now
+  // rather than where the last parse had it. And what the map gives is a command, so that is what is
+  // jumped to: going by way of its line would find the first command on that line instead. A name the
+  // new text no longer has is nowhere to go. The jump-mode radio is honoured like any other click's,
+  // refusal included.
+  public goToLabel(name: string): void {
+    const reloaded = this.reloadIfDirty()
+    const index = this.player.state.labels[name]
+    this.goToCommand(index === undefined ? null : index, reloaded, true)
+  }
+
+  // `asked` is whether the author asked to go there, which decides whether a refusal is news.
+  private goToLine(line: number, asked: boolean) {
+    const reloaded = this.reloadIfDirty()
+    const index = this.player.state.commands.findIndex((cmd) => {
       const location = cmd.getSourceLocation()
       return line >= location.startLine && line <= location.endLine
     })
-    if (commandIndex === -1) {
+    this.goToCommand(index === -1 ? null : index, reloaded, asked)
+  }
+
+  // Reloading rather than loading keeps the choices made so far, so the replay jump that follows still
+  // has decisions to follow. They are truncated to what still replays, because not every caller
+  // reaches the jump - clicking a line that holds no command goes nowhere - and a path left describing
+  // the old script would be waiting to break the next undo.
+  private reloadIfDirty(): boolean {
+    if (this.scriptDoc.isClean()) return false
+    this.player.reloadStory(this.parseDocument())
+    return true
+  }
+
+  private goToCommand(commandIndex: number | null, reloaded: boolean, asked: boolean): void {
+    if (commandIndex === null) {
       // Nowhere to jump to, but a reload has already moved the player: the path was cut back to
       // what still replays and `startingState` is the new story. The frame on screen belongs to the
       // story that is gone, so repaint where the reload landed rather than leaving the preview
@@ -653,17 +713,49 @@ export class VnEditor {
         this.player.goToCommandByReplay(commandIndex + 1)
       } catch (e) {
         if (!(e instanceof UnreachableCommandError)) throw e
-        // Refused, and the player left where it was. Said against the line that was clicked, since
-        // that is where the author is looking - and repainted only if a reload moved the player.
-        const location = this.player.state.commands[commandIndex].getSourceLocation()
-        this.markErrors("script", [new ParserError(UNREACHABLE_MESSAGE, location, ErrorLevel.WARNING)])
+        // Refused, and the player left where it was - the walk used to land short in silence, which
+        // is a playhead somewhere that is not the line the author clicked. Said against the line
+        // that was clicked, since that is where the author is looking, in the wording the reason
+        // earns - out loud through the callbacks as well, because the gutter is only half of where
+        // an author looks - and repainted only if a reload moved the player.
+        if (asked) {
+          const location = this.player.state.commands[commandIndex].getSourceLocation()
+          this.setRefusal(new ParserError(unreachableMessage(e), location, ErrorLevel.WARNING))
+        }
         if (reloaded) this.renderer.render(false)
         return
       }
     } else {
       this.player.goToCommandDirect(commandIndex + 1)
     }
+    // Only a jump the author asked for answers the one they were refused: a blur right after a refusal
+    // would otherwise take the message away before it was read.
+    if (asked) this.setRefusal(null)
     this.renderer.render(false)
+  }
+
+  // The last jump that was refused, or null once it is not news any more: the next jump the author
+  // asked for got there, or the script was parsed again. The gutter and the host are told together, so
+  // the marker and the message beside the tools cannot come to disagree.
+  private setRefusal(refusal: ParserError | null): void {
+    if (refusal === null && this.refusal === null) return
+    this.refusal = refusal
+    this.markScript()
+    this.onJumpRefusalCallbacks.forEach((cb) => cb(refusal === null ? null : refusal.message))
+  }
+
+  // The script's gutter from scratch, the way `reloadAssets` rebuilds the manifest's: a gutter can only
+  // forget a marker by being cleared. **Worst last**, because a line has one slot: a jump refused at a
+  // line that is itself an error must not turn it orange. The refusal still covers a warning.
+  private markScript(): void {
+    this.clearMarkers("script")
+    const problems = [...this.scriptProblems]
+    if (this.refusal !== null) problems.push(this.refusal)
+    if (this.loopProblem !== null) problems.push(this.loopProblem)
+    this.markErrors(
+      "script",
+      problems.sort((a, b) => a.level - b.level)
+    )
   }
 
   // At most one draw per task, however many renders the task holds.

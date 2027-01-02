@@ -336,8 +336,8 @@ _Avoid_: screen, viewport, scene (a scene is what is on the stage at one moment)
 background renderer's own element)
 
 **Stage dialog**:
-A question or an error the stage asks itself - the three save confirms and the loop guard's "Story
-error" - drawn inside the vn root's menu, so it goes fullscreen with the story. The story's, so a theme
+A question or an error the stage asks itself - the three save confirms and the "Story error" a story
+that cannot go on stops in - drawn inside the vn root's menu, so it goes fullscreen with the story. The story's, so a theme
 restyles it; the chrome's dialogs are the authoring tool's and are a different thing.
 _Avoid_: confirm and alert (the browser dialogs it replaced, which leave fullscreen), modal, popup
 

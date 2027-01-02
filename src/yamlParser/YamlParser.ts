@@ -4,6 +4,7 @@ import { NARRATOR_ACTOR_ID, VnPlayerState } from "../core/state"
 import { seedState, VnManifest } from "../core/manifest"
 import { Command } from "../core/commands/Command"
 import { Say } from "../core/commands/text/Say"
+import { checkJumpTargets } from "../core/commands/controlFlow/jumpTargets"
 import { updateLabels } from "../core/commands/controlFlow/Label"
 import { checkReferences } from "../core/commands/references"
 import { composeDocuments, FIRST_LINE, getLines, multiDocumentError, yamlProblems } from "./yamlDocument"
@@ -37,7 +38,11 @@ const parseStory = (text: string, manifest: VnManifest): [VnPlayerState, ParserE
     newState = { ...newState, commands: checked }
   }
 
-  newState = updateLabels(newState)
+  // A duplicate label no longer takes the parse down with it: the first definition wins and each
+  // duplicate reports at its own line. See updateLabels in core/commands/controlFlow/Label.ts.
+  const [labeled, labelErrors] = updateLabels(newState)
+  newState = labeled
+  errors = errors.concat(labelErrors, checkJumpTargets(newState))
 
   return [newState, errors]
 }

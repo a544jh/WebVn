@@ -145,3 +145,45 @@ story:
     expect(markedLines(started.editorRoot)).toEqual([])
   })
 })
+
+// The other story that cannot be played past a line, and the one the parse can see without playing it.
+describe("a jump to a label the story does not have, in the editor", () => {
+  const script = `
+story:
+  - one
+  - jump: gone
+  - label: here
+  - two
+`
+  const mark = {
+    line: 4,
+    message: 'This jump goes to "gone", a label the story does not have, so the story cannot continue here.',
+    color: RED,
+  }
+
+  it("is marked red as soon as the script is read, and turns the tab red", async () => {
+    const started = await startEditor(manifest, script)
+    expect(textBoxText(started.root)).toBe("one")
+    expect(markedLines(started.editorRoot)).toEqual([mark])
+    expect(tabLevel(started)).toBe("error")
+
+    typeScript(started, script.replace("gone", "here"))
+    clickGutter(started, 3)
+    expect(markedLines(started.editorRoot)).toEqual([])
+    expect(tabLevel(started)).toBeNull()
+  })
+
+  // One slot to a line: the refusal is a warning, and the line is an error.
+  it("stays red when a replay jump to that very line is refused", async () => {
+    const started = await startEditor(manifest, script)
+    clickGutter(started, 4)
+    expect(markedLines(started.editorRoot)).toEqual([mark])
+
+    clickGutter(started, 6)
+    expect(markedLines(started.editorRoot).map(({ line, color }) => [line, color])).toEqual([
+      [4, RED],
+      [6, ORANGE],
+    ])
+    expect(tabLevel(started)).toBe("error")
+  })
+})

@@ -31,6 +31,24 @@ export const gateOnManifest = (editor: VnEditor, button: HTMLButtonElement, reas
   gate()
 }
 
+// A refused replay jump, said out loud. The gutter marker and the orange script tab are the same news
+// quietly, and an author who clicked a label in the panel is not looking at the script's gutter -
+// which is how the refusal read as "nothing happened". The message line beside the tool buttons is the
+// session's one-sentence surface, shared with Copy player link and Export ZIP, where the last message
+// wins; the boot's own clear there keeps a closed project's news out of the next session. The callback
+// dies with the editor, the way the gate's does.
+//
+// **Taken down only while it is still this that the line says**: a refusal that is over must not take
+// "Exported ..." with it.
+export const wireJumpRefusal = (editor: VnEditor, message: HTMLElement): void => {
+  let said: string | null = null
+  editor.onJumpRefusalCallbacks.push((refusal) => {
+    if (refusal !== null) message.textContent = refusal
+    else if (message.textContent === said) message.textContent = ""
+    said = refusal
+  })
+}
+
 // What Publish needs from the page around it.
 export interface PublishWiring {
   // The folder the player's own files are fetched from: `PUBLISHED_PLAYER_FOLDER` beside the editor in

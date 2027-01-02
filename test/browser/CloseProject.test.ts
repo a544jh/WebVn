@@ -69,6 +69,7 @@ const heldLockNames = async (): Promise<string[]> =>
 let root: HTMLDivElement
 let editorRoot: HTMLDivElement
 let panelRoot: HTMLElement
+let labelPanelRoot: HTMLElement
 
 // The same shape test/helpers/vnHarness.ts's StartedEditor has, so typeCharacter and advanceVn read
 // it - plus the boot's own handles, which is what these tests are about.
@@ -81,7 +82,10 @@ interface OpenProject extends BootedEditor {
 // bootEditor into the elements this suite holds, rather than the harness's fresh ones: a remount
 // into the *same* elements is the thing being tested.
 const open = async (directory: string): Promise<OpenProject> => {
-  const booted = await bootEditor({ vnDiv: root, vnEditorDiv: editorRoot, vnAssetPanelDiv: panelRoot }, directory)
+  const booted = await bootEditor(
+    { vnDiv: root, vnEditorDiv: editorRoot, vnAssetPanelDiv: panelRoot, vnLabelPanelDiv: labelPanelRoot },
+    directory
+  )
   if (booted.kind === "refused") throw new Error("the editor refused to boot: " + booted.reason)
   const firstStop = nextStop(booted.renderer, booted.player)
   await booted.openProject()
@@ -128,7 +132,8 @@ beforeEach(async () => {
   root = createVnRoot({ actions: true })
   editorRoot = document.createElement("div")
   panelRoot = document.createElement("div")
-  document.body.append(editorRoot, panelRoot)
+  labelPanelRoot = document.createElement("div")
+  document.body.append(editorRoot, panelRoot, labelPanelRoot)
 })
 
 describe("closing a project", () => {

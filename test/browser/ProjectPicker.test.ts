@@ -167,6 +167,7 @@ describe("the picker's list", () => {
         vnDiv: createVnRoot(),
         vnEditorDiv: document.createElement("div"),
         vnAssetPanelDiv: document.createElement("div"),
+        vnLabelPanelDiv: document.createElement("div"),
       },
       "c-story"
     )
@@ -233,6 +234,7 @@ describe("the picker's list", () => {
         vnDiv: createVnRoot(),
         vnEditorDiv: document.createElement("div"),
         vnAssetPanelDiv: document.createElement("div"),
+        vnLabelPanelDiv: document.createElement("div"),
       },
       "z-story"
     )
@@ -371,13 +373,14 @@ describe("picker to editor and back", () => {
     const vnDiv = createVnRoot()
     const vnEditorDiv = document.createElement("div")
     const vnAssetPanelDiv = document.createElement("div")
-    document.body.append(pickerRoot, vnEditorDiv, vnAssetPanelDiv)
+    const vnLabelPanelDiv = document.createElement("div")
+    document.body.append(pickerRoot, vnEditorDiv, vnAssetPanelDiv, vnLabelPanelDiv)
 
     let session: BootedEditor | null = null
     const picker = new ProjectPicker(
       pickerRoot,
       async (directory) => {
-        const booted = await bootEditor({ vnDiv, vnEditorDiv, vnAssetPanelDiv }, directory)
+        const booted = await bootEditor({ vnDiv, vnEditorDiv, vnAssetPanelDiv, vnLabelPanelDiv }, directory)
         if (booted.kind === "refused") return { lead: booted.reason, detail: booted.advice }
         session = booted
         const firstStop = nextStop(booted.renderer, booted.player)

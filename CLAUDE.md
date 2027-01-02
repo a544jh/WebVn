@@ -207,7 +207,8 @@ test-assets/       the demo project — manifest.yaml, script.yaml and assets/, 
   both buffers for free. On the manifest, red is a buffer that did not parse and was therefore never
   adopted - the preview is running a *different* manifest - and orange one adopted with a file
   missing under it. On the script, red is a story that could not be built as written (`story`
-  missing, a bad anchor, a stray `---`) and orange one built with lines that do nothing (an
+  missing, a bad anchor, a stray `---`) or that cannot be played past the line marked (a loop, a jump
+  to a label it does not have) and orange one built with lines that do nothing (an
   unrecognized command, options that failed their schema, an undeclared reference). **The script tab
   matters most while the manifest is on screen**: since ADR 0004, fixing an id the script names is a
   manifest edit, so the buffer being edited is not the buffer holding the complaint.
@@ -395,6 +396,14 @@ test-assets/       the demo project — manifest.yaml, script.yaml and assets/, 
   an id has to override `references()` or its typos go unreported;
   `docs/adr/0004-an-undeclared-reference-neutralizes-its-command.md` has the reasoning, including the
   two alternatives it beat.
+- **A jump to a label the story does not have is an error, and its command is left alone** - the
+  opposite of the bullet above, on purpose: a no-op there would send the story on into the next line,
+  which is the one place the script said not to go. `checkJumpTargets`
+  (`src/core/commands/controlFlow/jumpTargets.ts`) runs once `updateLabels` has the labels, over each
+  command's `Command.jumpTargets()`, and reports at ERROR, one error per command because a line has one
+  gutter slot. Playing into it is the stage's Story error. A new command that sends the story to a label
+  has to override `jumpTargets()` or its typos go unreported.
+  `docs/adr/0008-a-jump-to-a-missing-label-stops-the-story.md`.
 - `seedState` takes a required manifest. A no-arg call would mint an identity-less state, which is the thing
   `id` exists to prevent; tests use `TEST_MANIFEST` from `test/helpers/testManifest.ts`.
 - The manifest schema is the one place the **actor-key casing rule** is stated as data. `YamlParser` decides a
@@ -440,11 +449,14 @@ test-assets/       the demo project — manifest.yaml, script.yaml and assets/, 
   renderers *survive* one is a separate change with its own blast radius.
 - **Starting a story is `loadStory(state, animate)`, and nothing boots itself.** It swaps the story into the player and renders in one synchronous step; the auto-advance in `render` then walks to the first stop, painting every frame. Those two steps must not be separated by an `await` — `render` bumps `renderGeneration`, and that bump is the only thing that stops a pass still in flight from auto-advancing the story that replaced it. A bare `player.loadState` followed by an awaited asset load is exactly the bug this replaced. `animate` is the caller's choice: the player passes `true` so an intro or title screen plays out, the editor passes `false` so reloading a script lands on the first stop without replaying the opening.
 - `DomRenderer` owns: input handling, menu orchestration, skip/auto, localStorage save, asset loading, render loop, scaling on fullscreen. It's ~800 lines and growing — candidates for extraction if you touch it.
-- **The loop guard is a stage dialog, "Story error", with Go back and Start over.** `LOOP_LIMIT` in
+- **A story that cannot go on stops in a stage dialog, "Story error", with Go back and Start over.** Two
+  things get there: the loop guard, and a jump or an option whose label does not exist (2027-01-02;
+  that threw, and the story just stayed where it was). Every step the renderer makes the player take
+  goes through `walkOrStop`, which is where both are caught. `LOOP_LIMIT` in
   `core/state.ts` is one number for every walk: the render loop counts its own auto-advances against
   it, counting only while the story keeps going without a stop, and the player's walks throw
   `EndlessLoopError`, which `walkOrStop` turns into the same error for skip mode, the scroll wheel and
-  undo. It sits in an otherwise empty menu, so the stage takes no taps - a tap would run the loop
+  undo. The dialog sits in an otherwise empty menu, so the stage takes no taps - a tap would run the loop
   again - and right-click does not close it. **The next render takes it down, whoever asks**: Go back,
   Start over, or the editor reloading a script the author just fixed. Go back is an undo, which lands
   on the line last read because only advances made from a stop are recorded; it is greyed when the
@@ -461,8 +473,7 @@ test-assets/       the demo project — manifest.yaml, script.yaml and assets/, 
   deleted line, and a story looping before its first stop keeps nothing and runs nothing - the render
   after it shows the Story error. A save that replays into one is an incompatible save, and a replay
   jump refuses with `UnreachableCommandError`, which the editor marks against the clicked line.
-  **A jump to a label the story does not have goes the same way through all three** (2027-01-02), but
-  the stage has no dialog for it and playing into one still throws - see ROUGH_EDGES.md.
+  **A jump to a label the story does not have goes the same way through all three** (2027-01-02).
 - **Fullscreen is `enterFullscreen()`, and the button that calls it is not the renderer's.** The mechanism — request, orientation lock, the scale that letterboxes the fixed-size scene, and the `fullscreenchange` listener that undoes it — lives in `DomRenderer`; the `#vn-btn-fullscreen` chrome sits outside the vn root in both HTML files, so each entry point keeps one line of wiring. The element scaled *into* is the constructor's `container` option, defaulting to the root: it too is outside the root, so the renderer is told it rather than walking up to `parentElement`, and a renderer mounted without a container (every test — `createVnRoot` puts `#vn-div` straight under `<body>`) scales to 1 and pads nothing. Nothing automated covers any of this: `requestFullscreen` needs user activation, so verify by hand with `npm run dev`.
 - Sub-renderers receive `animate: boolean`. When `animate` is false, they must jump straight to end-state, which means removing listeners and cancelling in-flight transitions (most use `cloneNode()` to drop listeners — follow that pattern).
 - Sub-renderers read prev state via `renderer.getCommittedState()`. `DomRenderer.committedState` is set synchronously **before** the `Promise.all(...).then()` runs, so reads inside scheduled microtasks see the *new* state. Always capture `prev` synchronously at the top of a sub-renderer's `render`.
@@ -1035,6 +1046,9 @@ a **story** is the command sequence parsed from it; a command is **applied** to 
 **adopted** by the editor.
 
 The ADRs, newest first:
+- `0008-a-jump-to-a-missing-label-stops-the-story.md` - a label no `label:` defines is an ERROR on the
+  line that names it and a Story error when it is played into. Why it does not follow 0004: a jump that
+  does nothing sends the story into the next line, which is a scene nobody sent it to.
 - `0007-a-published-folder-is-complete.md` - publish refuses to write a published folder missing a
   declared file, and URL import refuses to read one. Why that is not a contradiction of 0005, which
   lets an archive carry exactly that: a backup is the author's, a published folder is for other

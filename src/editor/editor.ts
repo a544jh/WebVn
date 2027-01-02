@@ -642,8 +642,9 @@ export class VnEditor {
   // its gutter rather than a second signal to keep in sync with it, and one rule says the right
   // thing in both buffers. On the manifest, red is a buffer that did not parse and was therefore
   // never adopted, so the preview is running a *different* manifest; orange is one adopted with a
-  // file missing under it. On the script, red is a story that could not be built as written and
-  // orange one built with lines that do nothing.
+  // file missing under it. On the script, red is a story that could not be built as written, or that
+  // cannot be played past the line marked - a loop, or a jump to a label it does not have - and orange
+  // one built with lines that do nothing.
   //
   // A tab is the only sign visible from the other buffer, which is why the script needs one at all:
   // since docs/adr/0004-an-undeclared-reference-neutralizes-its-command.md, fixing an id the script
@@ -744,12 +745,17 @@ export class VnEditor {
   }
 
   // The script's gutter from scratch, the way `reloadAssets` rebuilds the manifest's: a gutter can only
-  // forget a marker by being cleared.
+  // forget a marker by being cleared. **Worst last**, because a line has one slot: a jump refused at a
+  // line that is itself an error must not turn it orange. The refusal still covers a warning.
   private markScript(): void {
     this.clearMarkers("script")
-    this.markErrors("script", this.scriptProblems)
-    if (this.loopProblem !== null) this.markErrors("script", [this.loopProblem])
-    if (this.refusal !== null) this.markErrors("script", [this.refusal])
+    const problems = [...this.scriptProblems]
+    if (this.refusal !== null) problems.push(this.refusal)
+    if (this.loopProblem !== null) problems.push(this.loopProblem)
+    this.markErrors(
+      "script",
+      problems.sort((a, b) => a.level - b.level)
+    )
   }
 
   // At most one draw per task, however many renders the task holds.

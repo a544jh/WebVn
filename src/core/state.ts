@@ -192,8 +192,9 @@ export class EndlessLoopError extends Error {
   }
 }
 
-// A jump, or a decision's option, names a label the story does not have. Nothing checks that when the
-// script is parsed, so it surfaces when the command is applied.
+// A jump, or a decision's option, names a label the story does not have. The author is told when the
+// script is parsed (controlFlow/jumpTargets.ts), and the command is left in the story, so this is what
+// playing into it runs into: the renderer catches it and shows its "Story error", as it does for a loop.
 export class MissingLabelError extends Error {
   constructor(public readonly label: string) {
     super("Target label does not exist.")

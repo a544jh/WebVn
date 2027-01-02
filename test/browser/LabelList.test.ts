@@ -470,8 +470,8 @@ ${lines(4, 12)}`
   })
 })
 
-// Nothing checks a jump's label when the script is parsed, so a replay is where it turns up. It threw
-// out of the click, which then did nothing at all: no jump, no mark, no message.
+// The jump is marked where it is written, and left in the story for a replay to run into. It threw out
+// of the click, which then did nothing at all: no jump, no mark on the line, no message.
 describe("a replay that meets a jump to a label the story does not have", () => {
   const typo = `story:
   - One
@@ -499,11 +499,12 @@ describe("a replay that meets a jump to a label the story does not have", () => 
     await clickLabel(started, name)
     expect(started.player.state).toBe(state)
     expect(heard).toEqual([message])
-    expect(markedLines(started.editorRoot)).toEqual([expect.objectContaining({ line, message })])
+    expect(markedLines(started.editorRoot)).toContainEqual(expect.objectContaining({ line, message }))
 
     started.editor.setJumpMode("direct")
     await clickLabel(started, name)
     expect(heard).toEqual([message, null])
+    expect(markedLines(started.editorRoot).map((mark) => mark.line)).toEqual([8])
     expect(currentLabel(started)).toBe(name)
   })
 

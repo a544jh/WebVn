@@ -139,8 +139,9 @@ export interface StartedVnWithErrors extends StartedVn {
   errors: ParserError[]
 }
 
-// For a script whose warnings are the point: an id the manifest does not declare is reported and
-// its command neutralized, so such a story still mounts and still plays.
+// For a script whose errors are the point: an id the manifest does not declare is reported and its
+// command neutralized, and a jump to a label that does not exist is reported and left, so such a story
+// still mounts and still plays - in the second case, up to that jump.
 export const startVnWithErrors = async (
   script: string,
   options: { actions?: boolean; manifest?: VnManifest } = {}

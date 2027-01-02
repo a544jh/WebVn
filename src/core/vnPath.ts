@@ -113,7 +113,7 @@ export class VnPath {
   public replayAsFarAsPossible(startingState: VnPlayerState): [VnPlayerState, VnPath] {
     // The automatic run to the first stop is not part of the path. A story that breaks before it has
     // nowhere to land, so nothing is kept and nothing is run: the render that follows walks into
-    // whatever is wrong, and for a loop the stage shows its Story error.
+    // whatever is wrong, and the stage shows its Story error.
     const first = orBroken(() => State.runToStop(startingState))
     if (first === null) return [startingState, VnPath.emptyPath()]
     let state = first

@@ -244,7 +244,7 @@ describe("State.goToCommandByReplay", () => {
     expect(refusalReason(() => State.goToCommandByReplay(3, start, []))).toBe("short")
   })
 
-  // Nothing checks a jump's label when the script is parsed, so the walk is where it turns up - and it
+  // The parse reports such a jump and leaves it in the story, so a walk can still run into it - and it
   // threw out of the click that asked for the jump.
   describe("on a story that jumps to a label it does not have", () => {
     const refusal = (cmdIndex: number, start: VnPlayerState, decisions: number[] = []): UnreachableCommandError => {
@@ -1037,8 +1037,8 @@ describe("VnPlayer.canLoadFromSlot", () => {
     expect(player.canLoadFromSlot(0)).toBe(false)
   })
 
-  // Nothing checks a jump's label at parse time, so a label renamed since the save was made is met
-  // only when the replay reaches the jump. It used to throw a plain Error, which the Load menu let
+  // The parse reports such a jump and leaves it in the story, so a label renamed since the save was
+  // made is met when the replay reaches it. It used to throw a plain Error, which the Load menu let
   // through - and then neither menu would open at all.
   it("answers no for a save that jumps to a label the story no longer has", () => {
     const player = new VnPlayer(

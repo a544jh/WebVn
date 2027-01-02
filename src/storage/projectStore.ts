@@ -26,7 +26,8 @@ const EDITOR_FILE = "editor.yaml"
 // id and its directory disagree, the directory moves: never rewrite the id.
 export interface ProjectSummary {
   readonly directory: string
-  // Null when the manifest does not parse. Such a project stays listed, so its author can open and fix it.
+  // Null when the manifest cannot be read or does not parse. Such a project stays listed, so its author can
+  // open and fix it.
   readonly id: string | null
   readonly title: string | null
 }
@@ -64,8 +65,16 @@ export const listProjects = async (): Promise<ProjectSummary[]> => {
   const directories = await listDirectories(dir, PROJECTS)
   const summaries: ProjectSummary[] = []
   for (const directory of directories) {
-    const text = await readText(dir, projectPath(directory, MANIFEST_FILE)).catch(() => null)
-    if (text === null) continue
+    const path = projectPath(directory, MANIFEST_FILE)
+    // Absent is residue for `recoverProjects` to sweep. A manifest that is there but unreadable - still being
+    // written, or a lookup that failed - stays listed with no id: a list that dropped it could invite the next
+    // project to write over it.
+    if (!(await exists(dir, path).catch(() => true))) continue
+    const text = await readText(dir, path).catch(() => null)
+    if (text === null) {
+      summaries.push({ directory, id: null, title: null })
+      continue
+    }
     const [manifest] = parseManifest(text)
     summaries.push({ directory, id: manifest?.id ?? null, title: manifest?.title ?? null })
   }

@@ -14,8 +14,8 @@ import {
   writeScript,
 } from "../../src/storage/projectStore"
 import { writeEditorState } from "../../src/storage/projectStore"
-import { readText, writeFile } from "../../src/storage/opfs"
-import { clearOpfsStore, storeRoot } from "../helpers/opfs"
+import { readText, openWritable, writeFile } from "../../src/storage/opfs"
+import { clearOpfsStore, failLookups, storeRoot } from "../helpers/opfs"
 
 const SCRATCH = "test-scratch-project-store"
 
@@ -53,6 +53,29 @@ describe("the project store", () => {
     await writeFile(root, "projects/broken/script.yaml", SCRIPT)
 
     expect(await listProjects()).toEqual([{ directory: "broken", id: null, title: null }])
+  })
+
+  it("lists a project whose manifest is there but still unreadable, with no id until the write lands", async () => {
+    const writable = await openWritable(await storeRoot(SCRATCH), "projects/mid-write/manifest.yaml")
+    await writable.write(MANIFEST)
+
+    expect(await listProjects()).toEqual([{ directory: "mid-write", id: null, title: null }])
+
+    await writable.close()
+    expect(await listProjects()).toEqual([{ directory: "mid-write", id: "my-story", title: "My Story" }])
+  })
+
+  it("keeps a project listed when its manifest cannot be looked up, rather than reading it as absent", async () => {
+    await createProject("my-story", { manifestText: MANIFEST, scriptText: SCRIPT })
+
+    const undo = failLookups("manifest.yaml")
+    try {
+      expect(await listProjects()).toEqual([{ directory: "my-story", id: null, title: null }])
+    } finally {
+      undo()
+    }
+
+    expect(await listProjects()).toEqual([{ directory: "my-story", id: "my-story", title: "My Story" }])
   })
 
   it("reports a directory and a manifest id that disagree, and rewrites neither", async () => {

@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { blurEditor, servedAssets, StartedEditor, startEditor, typeManifest, waitFor } from "../helpers/vnHarness"
 
-// The column to the right of the stage: a read-only list of everything the project declares.
-//
-// The resolver these mount with points at what vitest serves out of the repo root, so `a.png` and
-// `b.png` are files that are there and anything else is a file that is not - which is how both
-// halves of the missing-file state are reachable without a store.
-
 const SCRIPT = "story:\n  - A line.\n"
 
 const MANIFEST = `formatVersion: 1
@@ -23,7 +17,6 @@ actors:
       idle: idle.png
 `
 
-// Panel reads, the way an author reads the column.
 const groupHeaders = (started: StartedEditor): string[] =>
   [...started.panelRoot.querySelectorAll(".vn-asset-group")].map(
     (header) => (header.querySelector(".vn-asset-group-name") as HTMLElement).textContent ?? ""
@@ -41,8 +34,6 @@ const header = (started: StartedEditor, key: string): HTMLElement =>
 const fileOf = (elem: HTMLElement): string =>
   (elem.querySelector(".vn-asset-file") as HTMLElement | null)?.textContent ?? ""
 
-// The colour a marked element actually renders, not the token it names - the same reason
-// `markedLines` computes rather than reads the specified value.
 const inkOf = (elem: Element): string => getComputedStyle(elem).color
 
 const ORANGE = "rgb(255, 165, 0)"
@@ -58,8 +49,6 @@ describe("the asset panel", () => {
       "audioAssets/waves",
       "actors/A1/sprites/idle",
     ])
-    // The id leads and the filename trails it, which is the row saying which of the two kinds of
-    // word each is.
     expect((row(started, "backgrounds/cliffs").querySelector(".vn-asset-id") as HTMLElement).textContent).toBe("cliffs")
     expect(fileOf(row(started, "backgrounds/cliffs"))).toBe("a.png")
   })
@@ -68,7 +57,6 @@ describe("the asset panel", () => {
     const started = await startEditor(MANIFEST, SCRIPT, { resolver: servedAssets() })
 
     const counts = [...started.panelRoot.querySelectorAll(".vn-asset-group-count")].map((span) => span.textContent)
-    // Two backgrounds, one track, one actor, and that actor's one sprite.
     expect(counts).toEqual(["2", "1", "1", "1"])
   })
 
@@ -79,8 +67,6 @@ describe("the asset panel", () => {
     expect(header(started, "backgrounds").getAttribute("aria-expanded")).toBe("false")
     expect(rowKeys(started)).toEqual(["audioAssets/waves", "actors/A1/sprites/idle"])
 
-    // A redraw is what a manifest adoption causes, and a collapse that lived in the markup would
-    // spring open under one.
     typeManifest(started, MANIFEST + "  A2:\n    sprites:\n      idle: idle.png\n")
     await blurEditor(started)
     await waitFor("the new actor to be drawn", () => groupHeaders(started).includes("A2"))
@@ -111,7 +97,6 @@ describe("the asset panel", () => {
       "the panel to say it is stale",
       () => started.panelRoot.querySelector(".vn-asset-panel-stale") !== null
     )
-    // The tree is the one that *was* adopted, not an empty one: docs/adr/0002's other half.
     expect(rowKeys(started)).toContain("backgrounds/cliffs")
     expect((started.panelRoot.querySelector(".vn-asset-panel-stale") as HTMLElement).textContent).toBe(
       "the last manifest that parsed"
@@ -129,14 +114,9 @@ describe("the asset panel", () => {
 
     const missing = row(started, "backgrounds/jetty")
     expect(inkOf(missing.querySelector(".vn-asset-file") as Element)).toBe(ORANGE)
-    // Said as well as coloured: a filename is the one thing an author cannot check by reading the
-    // two documents.
     expect((missing.querySelector(".vn-asset-note") as HTMLElement).textContent).toBe("file missing")
-    // The header wears the worst level under it, which is what makes a folded group still honest.
     expect(inkOf(header(started, "backgrounds"))).toBe(ORANGE)
 
-    // And nothing marks the file that *is* there: green means stored, and spending it here would
-    // cost that.
     const present = row(started, "backgrounds/cliffs")
     expect(present.classList.contains("vn-asset-missing")).toBe(false)
     expect(inkOf(present.querySelector(".vn-asset-file") as Element)).not.toBe(ORANGE)
@@ -163,28 +143,13 @@ describe("the asset panel", () => {
     )
   })
 
-  // seedActors merges both in on every boot, so a panel reading the state rather than the manifest
-  // would draw two actors nobody wrote down.
   it("does not draw the engine's own actors", async () => {
     const started = await startEditor(MANIFEST, SCRIPT, { resolver: servedAssets() })
     expect(groupHeaders(started)).not.toContain("default")
     expect(groupHeaders(started)).not.toContain("narrator")
   })
 
-  // **A long list scrolls rather than growing the page**, which is what the whole column's height
-  // exists to make true: the panel is bounded by the column and the list is what moves. It used to
-  // rely on `align-items: stretch` in the row to bound it, and stretch takes the *largest* item, so
-  // a list past the panel's height pushed the panel down the page and nothing ever overflowed.
-  //
-  // The column is 720px with a 12px gap and the canvas's 188px label panel under it, so the asset
-  // panel is the remaining 520px - no longer level with the bottom of the scene, but still bounded
-  // by the column rather than by its content, which is the thing this test is about.
-  //
-  // Asserted on the offsets rather than on viewport rects, because a scroll container is exactly the
-  // thing that makes the two disagree.
   it("keeps the panel bounded by the column and scrolls a list too long for it", async () => {
-    // Under `backgrounds:`, where the group already is - appended to the whole manifest these would
-    // land under `actors:` instead, and be 80 complaints about an actor key that is not capitalized.
     const many = Array.from({ length: 80 }, (_, n) => `  bg${n}: a.png`).join("\n")
     const started = await startEditor(MANIFEST.replace("  jetty: b.png", `  jetty: b.png\n${many}`), SCRIPT, {
       resolver: servedAssets(),
@@ -194,12 +159,8 @@ describe("the asset panel", () => {
 
     expect(rowKeys(started).length).toBeGreaterThan(80)
     expect(panel.offsetHeight).toBe(520)
-    // The list is what has more in it than fits, and the panel is not: a footer scrolled off the
-    // bottom would be the same overflow in the wrong element.
     expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
     expect(panel.scrollHeight).toBe(panel.clientHeight)
-    // The Add asset button is still on screen, which is the point of the footer being outside the
-    // scroll container.
     const add = started.panelRoot.querySelector(".vn-asset-add") as HTMLElement
     expect(add.offsetTop + add.offsetHeight).toBeLessThanOrEqual(panel.offsetTop + 520)
   })

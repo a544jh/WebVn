@@ -20,11 +20,7 @@ import {
   waitFor,
 } from "../helpers/vnHarness"
 
-// A scratch directory no other suite uses - see test/helpers/opfs.ts.
 const SCRATCH = "test-scratch-editor-storage"
-
-// The editor booting out of the project store, storing back into it, and saying whether it has -
-// the ticket an author would notice, because what they type survives a reload.
 
 const MANIFEST = `formatVersion: 1
 id: my-story
@@ -38,7 +34,6 @@ const SCRIPT = `story:
   - The stored second line
 `
 
-// Past the debounce, plus room for the write itself to resolve.
 const pastDebounce = (): Promise<void> => sleep(STORE_DEBOUNCE_MS + 300)
 
 const storeMyStory = async (manifestText = MANIFEST, scriptText = SCRIPT): Promise<void> => {
@@ -72,8 +67,6 @@ describe("the editor over the project store", () => {
   })
 
   it("does not write back the project it just read", async () => {
-    // setValue fires `change` exactly like a keystroke, so an unguarded handler stores everything it
-    // just read on every boot - which would also report unstored for two seconds after every load.
     await storeMyStory()
     const started = await startEditorFromStore("my-story")
 
@@ -83,9 +76,6 @@ describe("the editor over the project store", () => {
   })
 
   it("stores a manifest that does not parse, rather than gating the write on the parse", async () => {
-    // Still the author's work. Reloading gives them the broken manifest back with the gutter marked,
-    // which is what ADR 0002 already does in-session; gating on a successful parse would mean the
-    // one edit an author most wants back after a crash is the one that was not written.
     await storeMyStory()
     const started = await startEditorFromStore("my-story")
 
@@ -96,10 +86,6 @@ describe("the editor over the project store", () => {
   })
 
   it("opens a project whose stored manifest does not parse, and says so", async () => {
-    // The state the store deliberately keeps listable. Refusing here would make the editor the one
-    // place an author cannot go to fix it - but opening it silently is worse than refusing: the
-    // preview would be running a placeholder while the gutter, the tab and Export all said the
-    // manifest was fine, and a link exported then is one the player refuses.
     await storeMyStory("formatVersion: 1\nid: [unclosed\n")
 
     const started = await startEditorFromStore("my-story")
@@ -122,9 +108,6 @@ describe("the editor over the project store", () => {
     expect(storeStateOf(started.editorRoot)).toBe("stored")
   })
 
-  // **A debounce exists to coalesce keystrokes, and a write the editor made itself is not
-  // keystrokes.** The asset panel's declaration splice is the caller: while it waited out the
-  // interval, the *file* was on disk and the declaration was not.
   it("stores a write the author did not type at once, and never calls it unstored", async () => {
     await storeMyStory()
     const started = await startEditorFromStore("my-story")
@@ -133,8 +116,6 @@ describe("the editor over the project store", () => {
     started.editor.onManifestSettledCallbacks.push(() => states.push(storeStateOf(started.editorRoot) ?? ""))
     await started.editor.declareAsset({ kind: "background", id: "cliffs", file: "cliffs.png" })
 
-    // Polled rather than read once: `storedManifest` tolerates a read that lands while the write is
-    // still open, which is exactly the window an immediate store puts a test in.
     await waitFor("the declaration to reach the store", async () =>
       ((await storedManifest("my-story")) ?? "").includes("cliffs: cliffs.png")
     )
@@ -143,8 +124,6 @@ describe("the editor over the project store", () => {
   })
 
   it("flushes what is pending when the editor loses focus", async () => {
-    // The debounce is the guarantee and every flush is a bonus, but blur is the one an author feels:
-    // they click the preview and their work is down.
     await storeMyStory()
     const started = await startEditorFromStore("my-story")
 
@@ -157,8 +136,6 @@ describe("the editor over the project store", () => {
   })
 
   it("paints a background whose bytes come out of the store and not off the network", async () => {
-    // The one that proves the seam end to end: this path is served by nothing, so a render that
-    // paints it can only have got the bytes through OpfsAssetResolver.
     const bgColor = [155, 89, 182]
     const script = "story:\n  - bg:\n      image: classroom\n      transition: fade\n      duration: 0\n  - Painted\n"
     await storeMyStory(MANIFEST, script)
@@ -167,17 +144,12 @@ describe("the editor over the project store", () => {
     const started = await startEditorFromStore("my-story")
 
     expect(textBoxText(started.root)).toBe("Painted")
-    // One frame late, and not for any reason to do with OPFS: the editor loads a script with
-    // `animate: false`, and that branch of BackgroundRenderer.render returns resolved while the
-    // actual draw is still queued on the next animation frame. Measured identical with a relative
-    // path, so it is not the resolver - ROUGH_EDGES.md has the mechanism. Waiting one frame rather
-    // than sleeping, because one frame is exactly what it takes.
+    // An unanimated background render resolves while its draw is still queued on the next frame.
     await nextFrame()
     expect(paintedBackground(started.root)).toEqual(bgColor)
   })
 })
 
-// A one-colour png as a Blob, which is the shape the store holds an asset in.
 const solidPng = async (color: number[]): Promise<Blob> => {
   const canvas = document.createElement("canvas")
   canvas.width = SCENE_WIDTH
@@ -191,7 +163,6 @@ const solidPng = async (color: number[]): Promise<Blob> => {
   )
 }
 
-// What the scene is actually painted with, read off the canvas the background renderer owns.
 const paintedBackground = (root: HTMLDivElement): number[] => {
   const canvas = root.querySelector("#vn-background-renderer") as HTMLCanvasElement
   const ctx = canvas.getContext("2d")

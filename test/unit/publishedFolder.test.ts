@@ -3,9 +3,6 @@ import { VnManifest } from "../../src/core/manifest"
 import { publishedFiles, publishedFolderAt } from "../../src/publishedFolder"
 import { TEST_MANIFEST } from "../helpers/testManifest"
 
-// What a published folder holds, and what an address typed into Import from URL means - the two pure
-// halves of `src/publishedFolder.ts`, which publish and URL import both stand on.
-
 const manifest = (declarations: Partial<VnManifest>): VnManifest => ({ ...TEST_MANIFEST, ...declarations })
 
 describe("publishedFiles", () => {
@@ -60,8 +57,6 @@ describe("publishedFolderAt", () => {
   })
 
   it("gives an address with no filename its trailing slash before anything is fetched", () => {
-    // GitHub Pages answers `/name` with a 301 to `/name/` that carries no CORS header, which a page on
-    // another origin cannot follow - so the address that redirects is never the one fetched.
     expect(folder("https://a544jh.github.io/webvn-demo")).toBe("https://a544jh.github.io/webvn-demo/")
   })
 

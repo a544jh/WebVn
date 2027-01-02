@@ -32,9 +32,7 @@ class Show extends Command {
       anchorY: this.cmd.anchorY === undefined ? 0.5 : this.cmd.anchorY,
     } // TODO: better default position handling .. if any coord set default should be zero ...
 
-    // The id is the identity of a thing on screen, and it defaults to the actor - which is the key
-    // every script written before ids already wrote to. Naming one puts the same actor on screen
-    // more than once; `hide` takes the same id back, since the two share one namespace.
+    // Keyed by instance id, defaulting to the actor, so one actor can be on screen more than once.
     const newSprites = { ...state.animatableState.sprites, [this.cmd.id ?? this.cmd.actor]: newSprite }
     const newState = { ...state, stopAfterRender: false }
     newState.animatableState = { ...state.animatableState, sprites: newSprites }
@@ -42,9 +40,6 @@ class Show extends Command {
     return newState
   }
 
-  // Two references, because a sprite name means nothing without the actor whose sprites it is
-  // declared among. The instance id is not one: it is the identity of a thing on screen, which no
-  // manifest declares.
   public references(): Reference[] {
     return [
       { kind: "actor", id: this.cmd.actor },

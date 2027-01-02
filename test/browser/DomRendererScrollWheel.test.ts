@@ -21,7 +21,6 @@ story:
   - Third line
 `
 
-// Returns false when the handler called preventDefault, i.e. when the VN claimed the gesture.
 const wheel = (target: Element, deltaY: number, deltaMode = 0): boolean =>
   target.dispatchEvent(new WheelEvent("wheel", { deltaY, deltaMode, bubbles: true, cancelable: true }))
 
@@ -37,8 +36,6 @@ describe("DomRenderer scroll wheel", () => {
   })
 
   it("does not scroll forward into text that has not been seen yet", async () => {
-    // still cancelled: the VN owns the wheel even when it has nowhere to go, so a page
-    // hosting it (the editor) does not scroll out from under the reader
     expect(wheel(root, NOTCH)).toBe(false)
     await settle()
 
@@ -68,7 +65,6 @@ describe("DomRenderer scroll wheel", () => {
       expect(textBoxText(root)).toBe(line)
     }
 
-    // the end of the story is the edge of what has been seen
     wheel(root, NOTCH)
     await settle()
     expect(textBoxText(root)).toBe("Third line")
@@ -80,7 +76,6 @@ describe("DomRenderer scroll wheel", () => {
     await stop
     expect(textBoxText(root)).toBe("Second line")
 
-    // a quarter of a notch at a time - nothing until they add up
     for (let i = 0; i < 3; i++) {
       wheel(root, -NOTCH / 4)
     }
@@ -92,7 +87,6 @@ describe("DomRenderer scroll wheel", () => {
     await undone
     expect(textBoxText(root)).toBe("First line")
 
-    // deltas left over from a gesture in the other direction do not count towards this one
     wheel(root, -NOTCH / 2)
     const forward = nextStop(renderer, player)
     wheel(root, NOTCH)
@@ -118,8 +112,6 @@ describe("DomRenderer scroll wheel", () => {
     expect(textBoxText(root)).toBe("Second line")
 
     renderer.showMenu(pauseMenu)
-    // cancelled even though the VN does nothing with it: nothing in the pause menu scrolls,
-    // and the page hosting the VN must not scroll out from under the menu either
     expect(wheel(root, -NOTCH)).toBe(false)
     expect(wheel(root, NOTCH)).toBe(false)
     await settle()
@@ -142,7 +134,6 @@ describe("DomRenderer scroll wheel", () => {
     const scrollableHeight = list.scrollHeight - list.clientHeight
     expect(scrollableHeight).toBeGreaterThan(0)
 
-    // at the top of the list only the downward gesture is the list's to use
     expect(wheel(list, -NOTCH)).toBe(false)
     expect(wheel(list, NOTCH)).toBe(true)
 
@@ -150,16 +141,10 @@ describe("DomRenderer scroll wheel", () => {
     expect(wheel(list, NOTCH)).toBe(false)
     expect(wheel(list, -NOTCH)).toBe(true)
 
-    // the wheel over the rest of the menu is swallowed wherever the list happens to sit
     expect(wheel(root.querySelector(".vn-save-return") as HTMLDivElement, -NOTCH)).toBe(false)
   })
 })
 
-// The gesture that used to crash: an author breaks the script, the preview reloads onto a story with
-// almost nothing left in it, and the wheel is rolled up and down over it. `seenCommands` is carried
-// across the reload, so it still holds indices the shortened story does not have, and the skip the
-// wheel asks for used to be granted at the end of it. Each grant recorded an advance the story could
-// not walk; scrolling back up then replayed one and threw "path does not match the story".
 describe("the wheel over a script edited shorter", () => {
   const manifest = `
 formatVersion: 1
@@ -174,8 +159,6 @@ story:
   - "Third line"
 `
 
-  // Read to the end, so every command is marked seen, and then broken. The blur is what reparses,
-  // and the reload leaves a one-command story with the old story's marks still on it.
   const brokenAfterReading = async (): Promise<StartedEditor> => {
     const vn = await startEditor(manifest, script)
     for (let i = 0; i < 2; i++) {
@@ -202,15 +185,12 @@ story:
     }
 
     expect(vn.player.state.commandIndex).toBe(at)
-    // and nothing was written down that a replay would then be asked to walk
     expect(vn.player.path.toShorthandPath()).toEqual([0])
   })
 
   it("scrolls back up over what it scrolled down through", async () => {
     const vn = await brokenAfterReading()
 
-    // Down more than once before coming back up, which is what "rapidly" meant: undo pops one step,
-    // so a single stray one was survivable and the second was the one that threw.
     for (let i = 0; i < 3; i++) {
       wheel(vn.root, NOTCH)
       await settle()

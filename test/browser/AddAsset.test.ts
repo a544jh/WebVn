@@ -15,16 +15,6 @@ import {
   waitFor,
 } from "../helpers/vnHarness"
 
-// `Add asset`: a file on disk, **and** a line in manifest.yaml. An undeclared file is invisible to
-// the engine, so both halves or neither.
-//
-// The store-backed test at the bottom is the one that exercises the wiring that ships - `editorBoot`
-// hands the panel three functions over `projectStore` - and the rest drive the dialog over an
-// in-memory one, which is faster and is where the refusals live.
-
-// Named after this suite: `navigator.locks` is origin-wide and knows nothing about scratch roots, so
-// two suites sharing a directory name contend for one `vn-project-<directory>` lock even with their
-// files nowhere near each other.
 const SCRATCH = "add-asset-suite"
 const PROJECT = "add-asset-project"
 
@@ -41,7 +31,6 @@ actors:
       idle: idle.png
 `
 
-// Driving the panel's hidden `<input type="file">`, which is the only way a file reaches it.
 const pick = (started: StartedEditor, file: File): void => {
   const input = started.panelRoot.querySelector(".vn-asset-add-input") as HTMLInputElement
   const transfer = new DataTransfer()
@@ -64,7 +53,7 @@ const fieldFor = (label: string): HTMLElement => {
   return row as HTMLElement
 }
 
-// Whether a field is on screen, as a reader sees it rather than as the property says.
+// Computed rather than `.hidden`: an author `display` rule beats the browser's own `[hidden]` one.
 const shown = (label: string): boolean => getComputedStyle(fieldFor(label)).display !== "none"
 
 const inputFor = (label: string): HTMLInputElement => fieldFor(label).querySelector("input") as HTMLInputElement
@@ -73,7 +62,6 @@ const optionsOf = (label: string): string[] => [...selectFor(label).options].map
 const hintOf = (label: string): string =>
   (fieldFor(label).querySelector(".vn-dialog-hint") as HTMLElement).textContent ?? ""
 
-// Typing, as the dialog hears it: `input` is what clears a problem and refreshes the hints.
 const type = (label: string, value: string): void => {
   const input = inputFor(label)
   input.value = value
@@ -128,15 +116,11 @@ describe("adding an asset", () => {
 
     pick(started, pickedFile("worried.png"))
     await waitForDialog()
-    // **Computed, not the property.** `.vn-dialog-field` sets `display: flex`, which is
-    // author-origin and beats the UA's `[hidden]` rule - so asserting `.hidden` passed while both
-    // fields were on screen.
     expect(shown("Actor")).toBe(false)
     expect(shown("Actor name")).toBe(false)
 
     choose("Kind", "Sprite")
     expect(shown("Actor")).toBe(true)
-    // The actors the panel is drawing, offered in the manifest's own order.
     expect([...selectFor("Actor").options].map((option) => option.value)).toEqual(["A1", "New actor..."])
     expect(shown("Actor name")).toBe(false)
 
@@ -159,7 +143,6 @@ describe("adding an asset", () => {
     expect(started.editor.getManifestText()).toBe(MANIFEST + "  Fisher:\n    sprites:\n      worried: worried.png\n")
   })
 
-  // The hint is what the dialog is for: the rule beside the field it belongs to.
   it("says where the file will be stored, and what the script would write", async () => {
     const started = await startEditor(MANIFEST, SCRIPT, { resolver: servedAssets() })
 
@@ -186,7 +169,6 @@ describe("adding an asset", () => {
     expect(openDialog()).not.toBeNull()
     expect(hintOf("Id")).toBe("A background with this id is already declared.")
     expect(inputFor("Id").value).toBe("cliffs")
-    // Nothing was written on the way to a refusal: the dialog is the gate, not the write.
     expect([...written.keys()]).toEqual([])
     cancel()
   })
@@ -206,8 +188,6 @@ describe("adding an asset", () => {
     cancel()
   })
 
-  // **Filtered rather than refused**: what the file decoded as decides what it can be, so there is no
-  // wrong kind to pick and nothing to explain afterwards.
   it("offers an image as a background or a sprite, and never as audio", async () => {
     const started = await startEditor(MANIFEST, SCRIPT, { resolver: servedAssets() })
 
@@ -219,8 +199,6 @@ describe("adding an asset", () => {
     cancel()
   })
 
-  // Shown although there is nothing to choose, so the dialog keeps its layout and still says what the
-  // file is being added as.
   it("offers audio only as audio, in a Kind that cannot be changed", async () => {
     const written = new Map<string, Blob>()
     const started = await startEditor(MANIFEST, SCRIPT, { resolver: servedAssets(), written })
@@ -230,16 +208,12 @@ describe("adding an asset", () => {
 
     expect(optionsOf("Kind")).toEqual(["Audio"])
     expect(selectFor("Kind").disabled).toBe(true)
-    // Muted, not dimmed: Chromium's own disabled select is at 0.7 opacity, which reads as a control
-    // that is off rather than as what the file is.
     expect(getComputedStyle(selectFor("Kind")).opacity).toBe("1")
     confirm()
     await waitFor("the track to be drawn", () => rowKeys(started).includes("audioAssets/waves"))
     expect([...written.keys()]).toEqual(["assets/audio/waves.wav"])
   })
 
-  // The type is the browser's guess from the extension: empty for one it does not know, wrong for a
-  // file renamed by hand.
   it("goes by the bytes, not the type the browser guessed from the name", async () => {
     const started = await startEditor(MANIFEST, SCRIPT, { resolver: servedAssets() })
 
@@ -255,8 +229,6 @@ describe("adding an asset", () => {
     cancel()
   })
 
-  // Nothing to ask about, so no Add asset dialog at all - and nothing copied, since a declaration of it
-  // would be a row saying "won't load" from the moment it arrived.
   it("refuses a file this browser can neither show nor play, before asking anything", async () => {
     const written = new Map<string, Blob>()
     const started = await startEditor(MANIFEST, SCRIPT, { resolver: servedAssets(), written })
@@ -290,8 +262,6 @@ describe("adding an asset", () => {
     cancel()
   })
 
-  // `.scratch/asset-panel/issues/06`: before the panel listed undeclared files, this refusal named a
-  // file the author had no way to see. It still refuses, and now says where the row is.
   it("refuses a filename an undeclared file holds, and points at its row", async () => {
     const started = await startEditor(MANIFEST, SCRIPT, {
       resolver: servedAssets(),
@@ -310,8 +280,6 @@ describe("adding an asset", () => {
     cancel()
   })
 
-  // `editor.ts`'s revert guard, carried across: a manifest this ate would be worse than a
-  // declaration the author has to type.
   it("refuses to splice a flow-style manifest, and copies nothing on the way to the refusal", async () => {
     const flow = "{formatVersion: 1, id: add-asset, title: Add Asset}\n"
     const written = new Map<string, Blob>()
@@ -326,12 +294,10 @@ describe("adding an asset", () => {
       () => document.querySelector(".vn-dialog-title")?.textContent === "The asset was not added"
     )
     expect(started.editor.getManifestText()).toBe(flow)
-    // **Asked before anything is written**, so there is no file the project does not point at.
     expect([...written.keys()]).toEqual([])
     ;(document.querySelector(".vn-dialog-confirm") as HTMLButtonElement).click()
   })
 
-  // The repo's own demo manifest declares `Rando: {}`, so this is not a shape only a test writes.
   it("refuses a sprite for an actor declared in flow style, and copies nothing", async () => {
     const written = new Map<string, Blob>()
     const started = await startEditor(MANIFEST + "  Rando: {}\n", SCRIPT, { resolver: servedAssets(), written })
@@ -375,8 +341,6 @@ describe("adding an asset", () => {
   })
 })
 
-// The one that goes through the boot that ships, rather than an in-memory stand-in for its file
-// operations.
 describe("adding an asset to a stored project", () => {
   beforeEach(async () => {
     await releaseStoredEditorLock()
@@ -396,14 +360,9 @@ describe("adding an asset to a stored project", () => {
     const blob = await readProjectFile(PROJECT, "assets/backgrounds/jetty.png")
     expect(new Uint8Array(await blob.arrayBuffer())).toEqual(PNG)
 
-    // **Without a flush, and that is the assertion.** The author did not type this, so there is
-    // nothing for a debounce to coalesce - and while it waited, the file was on disk and the
-    // declaration that makes it reachable was not, which is the invisible undeclared file ADR 0006
-    // argues against, arrived at by closing the tab within two seconds.
     await waitFor("the declaration to reach the store on its own", async () =>
       ((await storedManifest(PROJECT)) ?? "").includes("jetty: jetty.png")
     )
-    // And the badge never has to claim the work is unstored, because nothing is waiting.
     expect(storeStateOf(started.editorRoot)).toBe("stored")
   })
 })

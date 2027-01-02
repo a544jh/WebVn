@@ -2,9 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import { loadableAs } from "../../src/assetLoaders/probe"
 import { PNG } from "../helpers/pickedFiles"
 
-// A browser that never says whether it can play a file - neither `canplaythrough` nor `error` until
-// something plays, which is mobile Safari's way with media - stood in for by an audio loader that
-// never answers. What it can still show, it shows; the rest is a refusal the author sees.
+// Stands in for a browser that never says whether it can play a file, as mobile Safari does.
 vi.mock("../../src/assetLoaders/AudioAssetLoaderSrc", () => ({ loadAudio: () => new Promise(() => undefined) }))
 
 describe("probing a file on a browser that never answers about audio", () => {

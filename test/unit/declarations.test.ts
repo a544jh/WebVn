@@ -3,10 +3,6 @@ import { seedState } from "../../src/core/manifest"
 import { declaredGroups, declaredLeaf, declaresActor, leafKey } from "../../src/editor/declarations"
 import { TEST_MANIFEST } from "../helpers/testManifest"
 
-// What a project declares, in the manifest's own shape. The asset panel draws this and
-// design-docs/EDITOR.md's completions are meant to read it, so it is pinned here rather than only
-// through the DOM the panel builds out of it.
-
 const seeded = (declarations: Partial<typeof TEST_MANIFEST>) => seedState({ ...TEST_MANIFEST, ...declarations })
 
 describe("declaredGroups", () => {
@@ -62,15 +58,11 @@ describe("declaredGroups", () => {
     ])
   })
 
-  // seedActors adds both on every boot, so a panel reading the state rather than the manifest would
-  // otherwise draw two rows an author never wrote and cannot act on.
   it("leaves out the engine's own two actors when they declare no sprites", () => {
     const [, , actors] = declaredGroups(seeded({ actors: {} }))
     expect(actors.branches).toEqual([])
   })
 
-  // The exception, and it is the manifest's to make: a narrator an author gave sprites to is one
-  // they declared.
   it("keeps an engine actor that does declare sprites", () => {
     const [, , actors] = declaredGroups(seeded({ actors: { narrator: { sprites: { idle: "n.png" } } } }))
     expect(actors.branches.map((branch) => branch.name)).toEqual(["narrator"])
@@ -89,15 +81,11 @@ describe("declaredGroups", () => {
 })
 
 describe("leafKey", () => {
-  // The key a row is found by and a failed load is matched on. Two ids may name one file, so the
-  // manifest key rather than the path is what identifies a row.
   it("is the manifest key path", () => {
     expect(leafKey(["actors", "Keeper", "sprites", "idle"])).toBe("actors/Keeper/sprites/idle")
   })
 })
 
-// The one rule for whether the manifest declares an actor: the cast the walk draws, the undeclared
-// sprite folders drawn beside it, and whether Declare says it is declaring the actor too.
 describe("declaresActor", () => {
   it("is true for an actor the manifest declares, sprites or not", () => {
     expect(declaresActor(seeded({ actors: { Keeper: { textColor: "red" } } }), "Keeper")).toBe(true)
@@ -107,7 +95,6 @@ describe("declaresActor", () => {
     expect(declaresActor(seeded({}), "Ghost")).toBe(false)
   })
 
-  // `seedActors` puts both into every state; the manifest declares them only by declaring a sprite.
   it("counts the engine's own two only once they declare sprites", () => {
     expect(declaresActor(seeded({}), "narrator")).toBe(false)
     expect(declaresActor(seeded({}), "default")).toBe(false)

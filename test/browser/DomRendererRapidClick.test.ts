@@ -4,7 +4,6 @@ import { spriteFilePath } from "../../src/domRenderer/assetPaths"
 import { nextStop, sleep, spriteElems, startVn, textBoxText } from "../helpers/vnHarness"
 import { VnManifest } from "../../src/core/manifest"
 
-// The script names declared sprites, so the cast has to declare them.
 const MANIFEST: VnManifest = {
   id: "rapid-click",
   title: "Rapid Click",
@@ -16,13 +15,10 @@ const MANIFEST: VnManifest = {
   audioAssets: {},
 }
 
-// Long enough that its typing animation (characterDelay 20ms) is still running when the test clicks again.
 const LINE_3 = "Line 3 is deliberately long so that its typing animation is still running when the next click arrives"
 
 const SPRITE_COLORS = ["#9b59b6", "#2980b9", "#27ae60", "#e67e22"]
 
-// A labeled colored rectangle, so sprites are actually visible when watching the
-// tests with --browser.headless=false.
 const makeSpriteImage = async (label: string, color: string): Promise<HTMLImageElement> => {
   const canvas = document.createElement("canvas")
   canvas.width = 220
@@ -42,9 +38,6 @@ const makeSpriteImage = async (label: string, color: string): Promise<HTMLImageE
   return img
 }
 
-// Puts pre-decoded images straight into the renderer's private image loader so sprite
-// commands render without network fetches. dataset.testAsset survives cloneNode, so
-// tests can check which asset an element in the DOM came from.
 const registerTestSprites = async (renderer: DomRenderer, paths: string[]): Promise<void> => {
   const assets = renderer["imageLoader"]["assets"]
   for (const [i, path] of paths.entries()) {
@@ -69,27 +62,19 @@ story:
   - Line 4
 `
     const { root, player, renderer } = await startVn(script, { manifest: MANIFEST })
-    // The first stop is already up; sprites are only needed from the first advance on.
     await registerTestSprites(renderer, [spriteFilePath("A1", "a.png"), spriteFilePath("A1", "b.png")])
     expect(textBoxText(root)).toBe("Line 1")
 
-    // Click: show A1's `a` sprite starts its 500ms fade-in.
     const stopAtLine2 = nextStop(renderer, player)
     renderer.advance()
     await sleep(50)
-    // Rapid second click while the fade-in is running: skip to Line 2.
     renderer.advance()
     await stopAtLine2
     expect(textBoxText(root)).toBe("Line 2")
 
-    // Click: show A1's `b` sprite crossfades, then the loop auto-advances to Line 3.
     renderer.advance()
     // Crossfade (500ms) has finished, Line 3's typing (~2s) is still running.
     await sleep(700)
-    // This click must complete Line 3's typing, NOT advance past it.
-    // With stale render callbacks from the interrupted fade-in, `finished` is
-    // wrongly true here, so this click used to apply `hide: A1` and run on to
-    // Line 4 - the sprite vanished and a stop was skipped.
     renderer.advance()
 
     await sleep(1500)
@@ -143,8 +128,6 @@ story:
       spriteFilePath("A2", "a.png"),
     ])
 
-    // After every finished render pass at a stop, the id-bearing sprite elements
-    // must match the sprites in state exactly (elements mid fade-out have no id).
     const violations: string[] = []
     renderer.onFinishedCallbacks.push(() => {
       const stateIds = Object.keys(player.state.animatableState.sprites).sort()
@@ -166,7 +149,6 @@ story:
       await sleep(delays[clicks % delays.length])
     }
 
-    // Let all transitions and any stragglers settle.
     await sleep(1200)
 
     expect(violations).toEqual([])

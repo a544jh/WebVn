@@ -9,13 +9,7 @@ import { VnManifest } from "../../src/core/manifest"
 import { YamlParser } from "../../src/yamlParser/YamlParser"
 import "../../src/core/player"
 
-// An id the manifest does not answer is checkable by reading the two documents, so the parser
-// reports it and replaces the command that named it with a no-op the story advances straight
-// through - docs/adr/0004-an-undeclared-reference-neutralizes-its-command.md. The load-bearing
-// property is that the command list keeps its length: every save is a path of indices into it.
-
-// A `bg` does not parse until some transition is registered, and the transitions live in the
-// renderer, which a node suite never loads. This is the call FadeTransition makes at import.
+// A `bg` only parses once a transition is registered, which the renderer does and a node suite never loads.
 registerSchema("fade", z.unknown())
 
 const MANIFEST: VnManifest = {
@@ -31,7 +25,6 @@ const parse = (script: string): [Command[], ParserError[]] => {
   return [state.commands, errors]
 }
 
-// Where a command's SourceLocation starts, which for a map is the line its key is on.
 const lineOf = (script: string, needle: string): number =>
   script.split("\n").findIndex((line) => line.includes(needle)) + 1
 
@@ -136,8 +129,6 @@ story:
     expect(commands.some((c) => c instanceof NoOp)).toBe(false)
   })
 
-  // The one spelling guaranteed not to work is not the one spelling that never warns: no manifest
-  // can declare an audio asset as `stop`, and `sfx` has no stop handling the way `bgm` does.
   it("warns about `sfx: stop`, in the ordinary wording", () => {
     const [commands, errors] = parse(`
 story:

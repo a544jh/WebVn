@@ -13,9 +13,6 @@ import {
 import { clearOpfs } from "../helpers/opfs"
 import { writeFile } from "../../src/storage/opfs"
 
-// The filesystem layer, which knows nothing about projects. OPFS is a browser API, so a test for it
-// misfiled under test/unit/ would die on a missing navigator.storage rather than fail usefully.
-
 let dir: FileSystemDirectoryHandle
 
 beforeEach(async () => {
@@ -72,11 +69,6 @@ describe("opfs", () => {
   })
 
   it("leaves nothing beside the file it wrote", async () => {
-    // The engine's own swap file must not leak into enumeration. createWritable is implemented by
-    // writing elsewhere and replacing on close - Chromium calls that `<name>.crswap` - and a project
-    // directory is walked, listed and exported, so anything of the engine's showing up there would
-    // read as the author's. It also catches a reintroduced tmp-then-move scheme that forgets to
-    // clean up, which is what this test was originally for.
     await writeFile(dir, "script.yaml", "story:\n")
 
     expect(await paths(dir)).toEqual(["script.yaml"])
@@ -92,12 +84,7 @@ describe("opfs", () => {
   })
 
   it("skips an entry that vanished between the listing and the read, and throws on anything else", async () => {
-    // A listing is a snapshot. Chromium's own swap file is what makes that matter: `createWritable`
-    // writes `<name>.crswap` beside the target and renames it over the target on close, and the
-    // swap file is enumerable while the write is open - so a walk overlapping a write can list it
-    // and then be refused NotFoundError reading it. Measured 2026-09-06; the window is about a
-    // millisecond wide and not reachable on purpose through the API, so the vanishing entry is
-    // stood in for here. Any other refusal is still the caller's to see.
+    // Stands in for Chromium's swap file, which a walk can list mid-write and then be refused reading.
     await writeFile(dir, "real.txt", "kept")
     const real = await dir.getFileHandle("real.txt")
     const ghost = (name: string, error: DOMException): FileSystemFileHandle =>
@@ -122,8 +109,6 @@ describe("opfs", () => {
   })
 
   it("carries each file's size, which is the only place a per-project figure can come from", async () => {
-    // navigator.storage.estimate() is origin-wide, so the library UI's per-project number has
-    // nowhere else to come from - and getFile().size is already in hand during the walk.
     await writeFile(dir, "a.txt", "12345")
 
     expect((await walked(dir))[0].size).toBe(5)
@@ -156,10 +141,7 @@ describe("opfs", () => {
   })
 
   it("lets the last of two concurrent writes win, however long the earlier one takes", async () => {
-    // Ordering rather than atomicity: each write is already atomic on its own (see writeNow), so
-    // what serialization buys is that the *last queued* write is the one that lands. The sizes are
-    // lopsided on purpose - a big first write and a small second one is the case where "last to
-    // finish" and "last queued" disagree, and asserting on two equal writes cannot tell them apart.
+    // Lopsided on purpose: "last queued" and "last to finish" differ only when the first write is bigger.
     const big = "x".repeat(8 * 1024 * 1024)
     await Promise.all([writeFile(dir, "script.yaml", big), writeFile(dir, "script.yaml", "second")])
 

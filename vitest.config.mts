@@ -6,18 +6,11 @@ import { playwright } from "@vitest/browser-playwright"
 import { defineConfig } from "vitest/config"
 import type { BrowserCommand } from "vitest/node"
 
-// When the only display is a Wayland compositor (e.g. a waypipe-forwarded session on a
-// headless VM), Chromium needs the ozone backend named explicitly -- Chrome for Testing
-// defaults to X11, which is not there, and a headful launch just fails.
+// Chrome for Testing defaults to X11, so a headful launch on Wayland needs its backend named.
 const chromiumArgs = process.env.WAYLAND_DISPLAY ? ["--ozone-platform=wayland"] : []
 
-// Shared by both browser-backed projects. The desktop-sized viewport keeps the whole 1280x720
-// vn canvas visible; the default is a 414x896 phone viewport. Watch a run with, e.g.:
-//   yarn test:demo:headful
-//
-// A factory, not a constant: vitest names each nested browser project after the instance it
-// finds and writes that name back onto the instance object, so two projects sharing one object
-// collide with "the project name ... was already defined" as soon as both are run at once.
+// A factory, not a constant: vitest writes a name back onto the instance object, so two projects sharing one
+// collide when both run at once.
 const browserConfig = () => ({
   enabled: true,
   provider: playwright({ launchOptions: { args: chromiumArgs } }),
@@ -26,20 +19,8 @@ const browserConfig = () => ({
   instances: [{ browser: "chromium" as const }],
 })
 
-// **A server that answers without CORS headers**, for the one browser suite that has to meet one: Import
-// from URL tells "that site does not send CORS headers" apart from "that site could not be reached", and
-// vite's own server sends the headers to any localhost origin. A browser command, so it runs here in
-// Node and the suite asks for its address: `commands.serveWithoutCors()` in
-// test/browser/UrlImport.test.ts.
-//
-// **Bound to 127.0.0.1 and addressed by it**, on a port of its own. Reaching vite's server under its
-// other host name instead - `127.0.0.1` for a page on `localhost` - passed here and failed on CI, where
-// `localhost` resolved to `::1` and nothing listened on 127.0.0.1 at all, so the host was unreachable
-// rather than without headers. An explicit bind and an explicit address is a different origin from the
-// page whatever `localhost` resolves to.
-//
-// It serves `test/fixtures/published/` and nothing else, is started once per run and unref'd so it
-// never holds the process open.
+// Serves test/fixtures/published/ without CORS headers, which vite's own server always sends. Bound to and
+// addressed as 127.0.0.1, because `localhost` resolves to ::1 on some machines.
 const CONTENT_TYPES: Record<string, string> = {
   ".yaml": "text/yaml",
   ".png": "image/png",
@@ -93,8 +74,6 @@ export default defineConfig({
         },
       },
       {
-        // Full playthroughs of the demo story. These wait on real transitions and take ~30s, so
-        // they are not part of `yarn test` -- run `yarn test:demo` (or `yarn test:all`).
         test: {
           name: "demo",
           include: ["test/demo/**/*.test.ts"],

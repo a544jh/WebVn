@@ -21,19 +21,10 @@ import {
   waitFor,
 } from "../helpers/vnHarness"
 
-// Publish against real OPFS and real zip.js, shaped like the export suite: build the zip, read it back.
-// The README's text, the filename and the import-side skip of the player's files are settled in
-// `test/unit/archive.test.ts`.
-
-// A scratch directory no other suite uses, and project directories named after the suite - locks are
-// origin-wide, whatever root the store is pointed at. See test/helpers/opfs.ts.
 const SCRATCH = "test-scratch-publish-project"
 const PUBLISHED = "publish-subject"
 
-// **Stand-ins for the player**, served by vitest the way the deployed app serves `player.html` and
-// `playerIndex.js` from its own directory - publish is told where they are rather than finding out.
 const PLAYER = new URL("/test/fixtures/player/", location.href).href
-// A folder that has no player in it.
 const NO_PLAYER = new URL("/test/fixtures/published/no-manifest/", location.href).href
 
 const MANIFEST = `formatVersion: 1
@@ -56,7 +47,6 @@ const makeProject = async (): Promise<void> => {
   await writeProjectFile(PUBLISHED, "assets/backgrounds/room.png", "room bytes")
   await writeProjectFile(PUBLISHED, "assets/sprites/Guide/idle.png", "sprite bytes")
   await writeProjectFile(PUBLISHED, "assets/audio/thump.ogg", "audio bytes")
-  // In the project, and declared by nothing - which an archive carries and a published folder does not.
   await writeProjectFile(PUBLISHED, "assets/backgrounds/stray.png", "undeclared bytes")
 }
 
@@ -128,7 +118,6 @@ describe("publishing a project", () => {
   })
 
   it("publishes a script with problems in it, which play exactly as they do in the preview", async () => {
-    // ADR 0002 and 0007: the manifest gates, the script never does.
     await createProject(PUBLISHED, {
       manifestText: manifestNaming(PUBLISHED),
       scriptText: "story:\n  - bg: nowhere\n  - notACommand: 1\n",

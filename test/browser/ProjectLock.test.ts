@@ -4,15 +4,8 @@ import { createProject, readEditorState } from "../../src/storage/projectStore"
 import { clearOpfsStore } from "../helpers/opfs"
 import { bootStoredEditor, releaseStoredEditorLock } from "../helpers/vnHarness"
 
-// A scratch directory no other suite uses - see test/helpers/opfs.ts.
 const SCRATCH = "test-scratch-project-lock"
 
-// One tab per project. Web Locks are per-origin and shared across tabs, but a test file cannot open
-// a second tab - so this tests the layer rather than the browser: taking the lock before calling
-// boot is exactly what a second tab does, minus the tab.
-
-// Its own project name, because a lock is per-origin and every browser suite shares one: a directory
-// name used by another file would have this suite contending with it rather than with itself.
 const DIRECTORY = "lock-test-story"
 
 const MANIFEST = `formatVersion: 1
@@ -35,12 +28,8 @@ const heldLockNames = async (): Promise<string[]> =>
   ((await navigator.locks.query()).held ?? []).map((info) => info.name ?? "")
 
 beforeEach(async () => {
-  // A previous test's boot still holds its lock - a real tab releases by going away, and a test file
-  // is one tab for its whole run.
   await releaseStoredEditorLock()
   await clearOpfsStore(SCRATCH)
-  // One project and no editor.yaml: a boot that gets as far as taking the lock records `lastOpened`,
-  // which is what makes "wrote nothing" testable below.
   await createProject(DIRECTORY, { manifestText: MANIFEST, scriptText: SCRIPT })
 })
 
@@ -50,8 +39,6 @@ afterEach(async () => {
 })
 
 describe("navigator.locks", () => {
-  // The two platform checks. They matter because the refusal below is only worth anything if the
-  // mechanism under it behaves.
   it("refuses a second exclusive request while the first is held, and grants it after a release", async () => {
     const first = await holdAsAnotherTab(DIRECTORY)
 
@@ -81,8 +68,6 @@ describe("booting a second tab on one project", () => {
   })
 
   it("refuses cleanly when the lock cannot be taken, mounting nothing and writing nothing", async () => {
-    // The test that matters. Everything above it is checking the platform. Taking the lock before
-    // calling boot is exactly what a second tab does, minus the tab.
     await holdAsAnotherTab(DIRECTORY)
 
     const booted = await bootStoredEditor(DIRECTORY)
@@ -90,12 +75,6 @@ describe("booting a second tab on one project", () => {
     expect(booted.kind).toBe("refused")
     if (booted.kind === "booted") throw new Error("unreachable")
     expect(booted.reason).toContain("another tab")
-    // And it wrote nothing on its way to being refused - the previous test shows a boot that gets
-    // through records `lastOpened` here. That is why the lock is taken before that record rather
-    // than after: a lock taken after the first write was not there for the write it guards.
-    //
-    // `lastOpened` specifically, not the whole file: `created` already holds the date this suite's
-    // own `createProject` wrote in beforeEach, which is the setup rather than the boot.
     expect((await readEditorState()).lastOpened).toEqual({})
   })
 })

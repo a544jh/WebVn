@@ -13,16 +13,9 @@ import {
 } from "../../src/storage/archive"
 import { manifestNaming } from "../helpers/testManifest"
 
-// The back half of an import, with no zip library and no OPFS in the way - which is the whole point
-// of the seam: normalization, every refusal, the caps and the README skip are settled over a listing
-// this file builds by hand. What is left for the browser suite is the writing.
-
 const MANIFEST = manifestNaming("cat-adventure", "Cat Adventure")
 const SCRIPT = "story:\n  - A line\n"
 
-// An entry as the reader hands one over: a path, the size the central directory claims, and a way to
-// put the bytes somewhere. Nothing here ever asks for them except the manifest, which is the property
-// being relied on - a refused archive inflates nothing at all.
 const entry = (path: string, text = "", size?: number): ArchiveEntry => ({
   path,
   size: size ?? text.length,
@@ -35,7 +28,6 @@ const project = (prefix = ""): ArchiveEntry[] => [
   entry(`${prefix}assets/backgrounds/room.png`, "png bytes"),
 ]
 
-// Unlimited room, for a test whose subject is not the quota.
 const ROOMY = null
 
 const planned = async (entries: ArchiveEntry[], available: number | null = ROOMY): Promise<ImportPlan> => {
@@ -72,10 +64,6 @@ describe("planning an import", () => {
     expect(paths(plan)).toEqual(["script.yaml", "assets/backgrounds/room.png"])
   })
 
-  // What macOS Finder's Compress actually writes: the project's folder, and beside it a `__MACOSX`
-  // folder holding an AppleDouble `._` stub for every file. Reported 2026-10-12 as "it has no
-  // manifest.yaml" on a zip of a project folder - the second top-level folder meant there was no
-  // single wrapper to strip.
   it("strips the wrapping directory of a zip Finder made, past the __MACOSX folder beside it", async () => {
     const plan = await planned([
       ...project("webvn-demo/"),
@@ -92,8 +80,6 @@ describe("planning an import", () => {
     expect(paths(await planned(entries))).toEqual(["script.yaml", "assets/backgrounds/room.png"])
   })
 
-  // Finder keeps a window's layout in one of these, and Compress takes them along. Under assets/ one
-  // would land as a file nothing declares.
   it("leaves out the .DS_Store files Finder keeps in every folder", async () => {
     const plan = await planned([
       ...project("webvn-demo/"),
@@ -103,7 +89,6 @@ describe("planning an import", () => {
     expect(paths(plan)).toEqual(["script.yaml", "assets/backgrounds/room.png"])
   })
 
-  // A stub per file doubles the listing, and the cap is about the project.
   it("does not count Finder's stubs against the entry cap", async () => {
     const assets = Array.from({ length: MAX_ENTRIES - 2 }, (_, i) => entry(`p/assets/backgrounds/${i}.png`, "x"))
     const stubs = assets.map((asset) => entry(`__MACOSX/${asset.path.replace(/[^/]+$/, (name) => `._${name}`)}`, "s"))
@@ -116,7 +101,6 @@ describe("planning an import", () => {
     expect(plan.files).toHaveLength(MAX_ENTRIES - 1)
   })
 
-  // Skipped, but never before the check that refuses an entry meaning to land outside the project.
   it("still refuses an escaping path that hides under __MACOSX", async () => {
     expect(await refusal([...project(), entry("__MACOSX/../../stolen.txt", "x")])).toMatch(/outside the project/)
   })
@@ -126,8 +110,6 @@ describe("planning an import", () => {
   })
 
   it("leaves a project alone when the manifest is already at the root", async () => {
-    // A project that happens to hold one directory and nothing else at the top level. There is a
-    // manifest at the root, so there is nothing ambiguous to resolve.
     const entries = [...project(), entry("assets/audio/theme.mp3", "mp3 bytes")]
 
     expect(paths(await planned(entries))).toContain("assets/backgrounds/room.png")
@@ -138,7 +120,6 @@ describe("planning an import", () => {
   })
 
   it("refuses an archive whose manifest is inside two different directories", async () => {
-    // No single prefix to strip, so nothing is stripped and there is no manifest at the root.
     const entries = [...project("one/"), entry("two/notes.txt", "hello")]
 
     expect(await refusal(entries)).toMatch(/no manifest\.yaml/)
@@ -181,7 +162,6 @@ describe("planning an import", () => {
   })
 
   it("allows a colon that is not a drive letter, since a POSIX filename may hold one", async () => {
-    // The blanket rule took a whole archive down over a file an author can perfectly well have.
     expect(paths(await planned([...project(), entry("assets/backgrounds/scene: one.png", "x")]))).toContain(
       "assets/backgrounds/scene: one.png"
     )
@@ -212,8 +192,6 @@ describe("planning an import", () => {
   })
 
   it("sums the archive's own claimed sizes rather than inflating to find out", async () => {
-    // Two entries that are a byte each and claim to be a gigabyte: the central directory is what the
-    // cap is arithmetic over, which is what makes a zip bomb a refusal rather than a race.
     const lying = [entry("assets/a.png", "x", 1_500_000_000), entry("assets/b.png", "x", 1_500_000_000)]
 
     expect(await refusal([...project(), ...lying])).toMatch(/unpacks to/)
@@ -233,9 +211,7 @@ describe("planning an import", () => {
     expect(paths(await planned(entries))).not.toContain("README.txt")
   })
 
-  // **The names are spelled out here rather than read from PLAYER_FILES, on purpose.** The skip list
-  // only ever grows - a zip published by an older build carries that build's player - so a name
-  // dropped from what publish writes must still be skipped, and this is what fails if it is not.
+  // Spelled out rather than read from PLAYER_FILES: a name publish stops writing must still be skipped.
   it("skips the player a published zip carries, so it imports as exactly the project it was built from", async () => {
     const entries = [...project(), entry("index.html", "<!DOCTYPE html>"), entry("playerIndex.js", "player")]
 

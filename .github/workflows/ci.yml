@@ -11,8 +11,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# The deploy pushes over SSH with its own deploy key, so no job needs write
-# access through GITHUB_TOKEN.
+# The deploy pushes with its own SSH key, so no job needs write access.
 permissions:
   contents: read
   actions: read
@@ -33,9 +32,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
-      # Deploy publishes exactly these bytes, so nothing is rebuilt between the
-      # checks passing and the demo going live. Uploaded on PRs too, where it is
-      # a downloadable preview build rather than a deploy candidate.
+      # Deploy publishes exactly these bytes. On PRs it is a downloadable preview.
       - uses: actions/upload-artifact@v7
         with:
           name: dist
@@ -53,8 +50,7 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # The browser cache holds ~/.cache/ms-playwright only. The apt system
-      # libraries live outside it, so install-deps still runs on a cache hit.
+      # The apt libraries are not in the cache, so install-deps runs on a hit too.
       - uses: actions/cache@v6
         id: playwright-cache
         with:
@@ -67,10 +63,7 @@ jobs:
 
       - run: npm test
 
-      # vitest screenshots the page whenever a browser test fails. Since vitest
-      # 5 they land in .vitest/attachments/failure-screenshots/<test file>/, not
-      # in __screenshots__/ beside the test, and upload-artifact skips a
-      # dot-directory unless told to include hidden files.
+      # upload-artifact skips dot-directories unless told to include hidden files.
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -80,9 +73,8 @@ jobs:
           if-no-files-found: ignore
 
   demo:
-    # Full playthroughs of the demo story, waiting on real CSS transitions
-    # (~35s). Kept as its own job so a timing flake here reads as "demo red"
-    # rather than poisoning the fast gate.
+    # Waits on real CSS transitions, so a timing flake here should not fail the
+    # fast gate.
     name: Demo playthrough
     runs-on: ubuntu-latest
     steps:
@@ -105,7 +97,6 @@ jobs:
 
       - run: npm run test:demo
 
-      # The same screenshots as the test job's, for the demo suite.
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -115,9 +106,7 @@ jobs:
           if-no-files-found: ignore
 
   deploy:
-    # Publishes the build to a544jh/webvn-demo, whose main branch GitHub Pages
-    # serves at https://a544jh.github.io/webvn-demo/. Master only, and only once
-    # all three check jobs are green.
+    # Publishes the build to a544jh/webvn-demo, which GitHub Pages serves.
     name: Deploy demo
     needs: [check, test, demo]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
@@ -125,11 +114,8 @@ jobs:
     environment:
       name: demo
       url: https://a544jh.github.io/webvn-demo/
-    # At most one deploy at a time; a queued one waits instead of cancelling
-    # the running one. This does not make a deploy uninterruptible — the
-    # workflow-level group above is keyed on ref, so a newer master push still
-    # cancels this whole run. That is the ordering we want (newest commit wins),
-    # and a cancelled push either landed or did not; it cannot land halfway.
+    # One deploy at a time, and the newest commit wins: a newer master push still
+    # cancels this whole run through the workflow-level group above.
     concurrency:
       group: deploy-demo
       cancel-in-progress: false
@@ -141,14 +127,10 @@ jobs:
 
       - name: Publish to the demo repo
         env:
-          # Private half of a deploy key registered with write access on
-          # a544jh/webvn-demo. Scoped to that repo and nothing else.
+          # A deploy key with write access to a544jh/webvn-demo and nothing else.
           DEPLOY_KEY: ${{ secrets.DEMO_DEPLOY_KEY }}
           SOURCE_SHA: ${{ github.sha }}
-          # Only to authenticate the api.github.com/meta call below, which needs
-          # no scopes at all. The top-level `permissions:` keeps this read-only
-          # and it has no access to the demo repo, so the deploy key is still
-          # the only thing that can write anything.
+          # Only for the rate limit on the api.github.com/meta call below.
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -157,16 +139,9 @@ jobs:
           install -m 600 /dev/null "$key"
           printf '%s\n' "$DEPLOY_KEY" > "$key"
 
-          # Take GitHub's host keys from the API over TLS rather than trusting
-          # whatever ssh-keyscan happens to answer on a fresh runner.
-          #
-          # **Authenticated, which is about rate limiting rather than access.**
-          # /meta is public and needs no scopes, but an unauthenticated call is
-          # on the 60-per-hour limit keyed to the runner's IP - shared with every
-          # other job on that machine - and `curl -f` turns the resulting 403
-          # into a failed deploy. It did, on 2026-09-18, and the identical commit
-          # deployed on a re-run a minute later. A token lifts the limit to
-          # 1,000/hour for this repository.
+          # GitHub's host keys from its API over TLS, rather than trusting
+          # ssh-keyscan. Authenticated because the anonymous limit is 60 an hour
+          # per shared runner IP, and a 403 here fails the deploy.
           known="$RUNNER_TEMP/known_hosts"
           curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" \
                https://api.github.com/meta \
@@ -175,8 +150,7 @@ jobs:
 
           git clone --depth 1 git@github.com:a544jh/webvn-demo.git demo
 
-          # Mirror dist/ exactly: drop what is there, then copy the build in, so
-          # files the build stops emitting also disappear from the demo.
+          # A mirror, so files the build stops emitting also disappear.
           find demo -mindepth 1 -maxdepth 1 -not -name .git -exec rm -rf {} +
           cp -R dist/. demo/
           # Keep Pages from running the output through Jekyll.

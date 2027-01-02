@@ -1,28 +1,15 @@
-// The stage's own dialog: one translucent box holding the text, and one box per answer below it. It
-// asks the three save confirms and shows the loop guard's error.
-//
-// It exists because a browser `confirm()` or `alert()` leaves fullscreen, which on a phone throws the
-// reader out of it just for answering. This is drawn inside the vn root instead - in the open menu, by
-// DomRenderer.ask, which owns when one is up and what backs out of it - so it goes fullscreen with the
-// story.
-//
-// Not src/chrome/dialog.ts, and not that module's class names. That one is the authoring tool's,
-// styled by --vn-editor-*, and the editor puts both on one page. This one is the story's, styled by
-// --vn-*, so a theme restyles it with the rest of the stage.
+// The stage's own dialog, drawn inside the vn root because confirm() and alert() leave fullscreen. Separate
+// from src/chrome/dialog.ts, and with its own class names: the editor puts both on one page.
 
 export interface StageDialogAnswer {
   label: string
-  // Greyed out and given no listener, as a disabled pause menu item is.
   disabled?: boolean
 }
 
 export interface StageDialogSpec {
   title: string
-  // What the question is about, between the title and the line: the save slot a confirm is asking
-  // about, repeated because its row is hidden while the question is up.
   detail?: HTMLElement
   line: string
-  // In the order they are drawn, left to right. `onAnswer` is told the index.
   answers: StageDialogAnswer[]
 }
 

@@ -19,24 +19,14 @@ import { NO_DEMO } from "../helpers/picker"
 import { manifestNaming } from "../helpers/testManifest"
 import { settle, waitFor } from "../helpers/vnHarness"
 
-// Import against real OPFS and real zip.js: the writing, which is what the unit suite deliberately
-// cannot reach. What an archive is refused for is settled over a listing in `test/unit/archive.test.ts`.
-
-// A scratch directory no other suite uses - see test/helpers/opfs.ts.
 const SCRATCH = "test-scratch-import-project"
 
-// **Named after the suite, and that is not decoration.** `navigator.locks` is origin-wide and knows
-// nothing about scratch roots, so two suites using one directory name contend for one
-// `vn-project-<directory>` lock even though their files are nowhere near each other. `RecoverProjects`
-// and `RenameProject` both used `old-name`/`new-name` and cost a week to it.
 const IMPORTED = "import-arrival"
 const OTHER = "import-bystander"
 
 const SCRIPT = "story:\n  - A line\n"
 const PNG = "not really a png, but bytes are bytes"
 
-// Built with the same library the app reads with, because the interop case that matters is an
-// archive some *other* tool wrote and a self-round-trip can never exercise one.
 const zipOf = async (files: Record<string, string>): Promise<Blob> => {
   const writer = new ZipWriter<Blob>(new BlobWriter("application/zip"))
   for (const [path, text] of Object.entries(files)) await writer.add(path, new TextReader(text))
@@ -49,8 +39,6 @@ const archiveOf = (id: string, prefix = ""): Record<string, string> => ({
   [`${prefix}assets/backgrounds/room.png`]: PNG,
 })
 
-// Nothing to decide unless a test says so: an import that reached the dialog when it was not supposed
-// to fails here rather than quietly overwriting.
 const neverAsked = { confirmOverwrite: () => Promise.reject(new Error("the overwrite dialog was not expected")) }
 
 const allow = { confirmOverwrite: () => Promise.resolve(true) }
@@ -75,16 +63,11 @@ describe("importing an archive", () => {
   })
 
   it("takes the identity from the manifest rather than from a wrapping directory", async () => {
-    // What Windows "Send to compressed folder" produces: the folder, wrapped, under whatever name it
-    // had on the author's disk.
     await importArchive(await zipOf(archiveOf(IMPORTED, "some-other-folder/")), neverAsked)
 
     expect(await readImported("assets/backgrounds/room.png")).toEqual(PNG)
   })
 
-  // What macOS Finder's Compress produces, which the test above used to claim to be and was not: the
-  // wrapped folder, plus a `__MACOSX` folder of AppleDouble stubs beside it and the `.DS_Store` Finder
-  // keeps in a folder. Refused as "it has no manifest.yaml" until 2026-10-12.
   it("imports a zip Finder made, and leaves Finder's metadata behind", async () => {
     const finder = {
       ...archiveOf(IMPORTED, "my-story/"),
@@ -121,7 +104,6 @@ describe("importing an archive", () => {
     const result = await importArchive(await zipOf(hostile), neverAsked)
 
     expect(result).toMatchObject({ kind: "refused" })
-    // Not a partial landing: the entries that *were* fine are not there either.
     expect(await listProjects()).toEqual([])
   })
 
@@ -152,8 +134,6 @@ describe("importing onto a project that is already there", () => {
     await importArchive(await zipOf(archiveOf(IMPORTED)), allow)
 
     expect(await readImported("assets/backgrounds/room.png")).toEqual(PNG)
-    // The project that was here is gone, which is what the author agreed to - not merged with the
-    // one that arrived.
     expect(await exists(await storeRoot(SCRATCH), `projects/${IMPORTED}/assets/audio/theme.mp3`)).toBe(false)
   })
 
@@ -173,14 +153,10 @@ describe("importing onto a project that is already there", () => {
 
     const state = await readEditorState()
     expect(state.created?.[IMPORTED]).toEqual(created)
-    // The export date goes the other way: it described an archive of the project that was just
-    // destroyed, not of the one that replaced it.
     expect(state.exported?.[IMPORTED]).toBeUndefined()
   })
 
   it("refuses while another tab holds the destination, without asking about it first", async () => {
-    // The lock before the question: an author must not agree to destroy a project and only then be
-    // told the import could not have happened anyway. `neverAsked` is what pins that ordering.
     const lock = await takeProjectLock(IMPORTED)
 
     const result = await importArchive(await zipOf(archiveOf(IMPORTED)), neverAsked)
@@ -192,8 +168,6 @@ describe("importing onto a project that is already there", () => {
 })
 
 describe("an import that never finished", () => {
-  // Stopped between step 3 and step 4 - files written, manifest not - which is the only crash state
-  // the ordering can leave behind, and the one the sweep already knows how to remove.
   const holding = (text: string) => (destination: WritableStream<Uint8Array>) =>
     new Blob([text]).stream().pipeTo(destination)
 
@@ -221,7 +195,6 @@ describe("an import that never finished", () => {
     await recoverProjects()
 
     expect(await exists(await storeRoot(SCRATCH), `projects/${IMPORTED}`)).toBe(false)
-    // And nothing else was taken with it.
     expect(await listProjects()).toEqual([{ directory: OTHER, id: OTHER, title: OTHER }])
   })
 })
@@ -229,8 +202,6 @@ describe("an import that never finished", () => {
 describe("the picker's import surface", () => {
   let pickerRoot: HTMLDivElement
   let picker: ProjectPicker
-  // A real queue rather than `immediately`, because half of what is under test here is that the
-  // picker's work takes its turn in one.
   let turns: (() => Promise<unknown>)[]
   let tail: Promise<unknown>
 
@@ -251,12 +222,7 @@ describe("the picker's import surface", () => {
     return picker
   }
 
-  // An import that will not finish until the test says so, so that "while it is running" is a state a
-  // test can stand in rather than a race it has to win.
-  //
-  // `release` waits for the picker to go idle again, and every test that holds one must await it: an
-  // import still writing when the test ends runs into the next test's `clearOpfsStore`, which removes
-  // the tree underneath it.
+  // Always await `release`: an import still writing would run into the next test clearing the store.
   const holdUntilAsked = (): { release: () => Promise<void> } => {
     let open = (): void => undefined
     const held = new Promise<void>((resolve) => (open = resolve))
@@ -334,10 +300,6 @@ describe("the picker's import surface", () => {
   })
 
   it("moves nothing while it says it, which is what stops the drag flickering", async () => {
-    // The bug: the invitation used to replace the rows, which pulls the element out from under the
-    // pointer - Chrome fires `dragleave` for it, the state comes off, the rows come back, and the
-    // page flickers at the drag's frame rate. The counter cannot see that loop, because those enters
-    // and leaves are genuinely paired. So the property to hold is that the geometry does not change.
     await make(OTHER)
     await newPicker().render()
     const list = pickerRoot.querySelector(".vn-picker-projects") as HTMLElement
@@ -347,8 +309,6 @@ describe("the picker's import surface", () => {
 
     expect(list.getBoundingClientRect().height).toEqual(before.height)
     expect(rowRects()).toEqual(before.rows)
-    // And the invitation cannot become the thing the drag is over, or it would take the drop from
-    // the page it is drawn on.
     const invitation = pickerRoot.querySelector(".vn-picker-drop") as HTMLElement
     expect(getComputedStyle(invitation).pointerEvents).toEqual("none")
   })
@@ -371,7 +331,6 @@ describe("the picker's import surface", () => {
 
     expect(pickerRoot.querySelector(".vn-picker-title")?.textContent).toEqual("An Imported Story")
     expect(panel().classList.contains("vn-picker-dropping")).toBe(false)
-    // Nothing to announce: the row arriving is the confirmation, exactly as Add demo project.
     expect(refusalText()).toEqual("")
   })
 
@@ -390,13 +349,10 @@ describe("the picker's import surface", () => {
     const said = pickerRoot.querySelector(".vn-picker-result")?.textContent ?? ""
     expect(said).toContain("story.webvn.zip was imported")
     expect(said).toContain("replaced what was filed under")
-    // News, not a status: none of the three status colours is spent on it.
     expect(pickerRoot.querySelector(".vn-picker-refusal")).toBeNull()
   })
 
   it("says which file it is importing, on the button and with the page inert under it", async () => {
-    // Held rather than poked at a live control: the state is a field the draw reads, so the next
-    // render keeps it. Every button goes inert, not only the one that was pressed.
     await make(OTHER)
     await newPicker().render()
     const held = holdUntilAsked()
@@ -423,8 +379,6 @@ describe("the picker's import surface", () => {
   })
 
   it("runs in the host's turn, so nothing can swap the picker out from under it", async () => {
-    // The bug this closes: an import outliving the view that started it. With the work in the queue
-    // a Back cannot take its turn until the write is done, so there is no window to be torn down in.
     await newPicker().render()
     const held = holdUntilAsked()
     drag("drop", carrying(await archiveFile("held.webvn.zip")))

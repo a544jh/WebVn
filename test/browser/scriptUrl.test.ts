@@ -24,9 +24,6 @@ describe("url payload encoding", () => {
   })
 
   it("refuses a single-document payload", async () => {
-    // A link shared before the manifest travelled. Reading it as a script against the demo's
-    // manifest would give every shared story the same id, which is the same save key - see
-    // docs/adr/0003-the-url-payload-carries-the-manifest.md.
     await expect(decodePayload(await encodeText(script))).rejects.toThrow()
   })
 

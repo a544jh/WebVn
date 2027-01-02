@@ -2,13 +2,8 @@ import { describe, expect, it } from "vitest"
 import { sizeLabel } from "../../src/storage/persistence"
 import { Allowance, metered, PassedAllowance, Watchdog } from "../../src/storage/urlImport"
 
-// The two guards URL import streams every file through, which a static test server cannot make fire:
-// the running byte total, and the stall timeout. What a folder is refused for is the browser suite's,
-// against real fetch; the 30-second stall itself is checked by hand.
-
 const bytes = (length: number): Uint8Array => new Uint8Array(length)
 
-// A body that arrives in the chunks given, as a response's does.
 const body = (...chunks: number[]): ReadableStream<Uint8Array> =>
   new ReadableStream({
     start(controller) {
@@ -17,7 +12,6 @@ const body = (...chunks: number[]): ReadableStream<Uint8Array> =>
     },
   })
 
-// Drains a stream and says how many bytes came out the other end.
 const drained = async (stream: ReadableStream<Uint8Array>): Promise<number> => {
   let total = 0
   await stream.pipeTo(new WritableStream({ write: (chunk) => void (total += chunk.byteLength) }))
@@ -51,7 +45,6 @@ describe("metered", () => {
     await expect(
       flowing.pipeTo(new WritableStream({ write: (chunk) => void (passed += chunk.byteLength) }))
     ).rejects.toBeInstanceOf(PassedAllowance)
-    // The chunk that crossed the line is not handed on.
     expect(passed).toBe(10)
   })
 

@@ -25,7 +25,7 @@ function saveLoadMenu(root: HTMLDivElement, renderer: DomRenderer, saving: boole
   returnDiv.classList.add("vn-pause-menu-item", "vn-save-return")
   returnDiv.innerText = "Return"
   returnDiv.addEventListener("click", () => {
-    renderer.showMenu(pauseMenu) // TODO might have to return to some other menu too.. (eg. title)
+    renderer.showMenu(pauseMenu)
   })
   root.appendChild(returnDiv)
 
@@ -48,18 +48,12 @@ function saveLoadMenu(root: HTMLDivElement, renderer: DomRenderer, saving: boole
   root.appendChild(saveContainer)
 }
 
-// Every confirm answers Cancel on the left and the act on the right, the order the chrome's dialogs
-// use, so the act is always answer 1.
+// Every confirm puts Cancel first and the act second.
 const ACT = 1
 const answers = (act: string): StageDialogAnswer[] => [{ label: "Cancel" }, { label: act }]
 
-// A save that will not load - an incompatible save - says so in the reader's words, which name
-// neither a version nor a path. True whichever way the script moved under the save.
 const INCOMPATIBLE_NOTE = ["The story has changed since this save.", "It cannot be loaded."]
 
-// What a slot is labelled: when it was saved, and its raw path. Engine internals shown to a reader,
-// and left as they were by the change that made the rest of this menu - what a slot says is its own
-// question.
 function slotLabel(save: VnSaveSlotData): HTMLDivElement {
   const label = document.createElement("div")
   label.classList.add("vn-save-label")
@@ -74,9 +68,6 @@ function incompatibleNote(): HTMLDivElement {
   return note
 }
 
-// The slot a confirm is asking about, repeated in its text box: the row itself is hidden while the
-// question is up, and may have been scrolled away. At full strength even when the save will not load,
-// because it is there to say WHICH save is meant.
 function slotDetail(save: VnSaveSlotData, incompatible: boolean): HTMLDivElement {
   const detail = document.createElement("div")
   detail.classList.add("vn-stage-dialog-slot")
@@ -85,10 +76,7 @@ function slotDetail(save: VnSaveSlotData, incompatible: boolean): HTMLDivElement
   return detail
 }
 
-// One row of either menu. Whether its save still loads is asked when the row is drawn - a trial
-// replay per slot, which is what lets Load draw a dead save inert rather than leave the reader to
-// discover it. Save asks too: the note is how a reader picks which slot to spend, and overwriting a
-// save that will not load is a perfectly good use of it, so there the row stays live.
+// Runs a trial replay per row to ask whether the save still loads. Inert in Load only.
 export function createSaveItem(
   save: VnSaveSlotData,
   slot: number,
@@ -106,8 +94,7 @@ export function createSaveItem(
     saveDiv.append(incompatibleNote())
   }
   if (inert) {
-    // No listener, as a disabled pause menu item has none - and no button role either, rather than a
-    // disabled one: aria-disabled carries down to the delete inside it, which is live.
+    // No button role rather than a disabled one: aria-disabled would also disable the live delete inside it.
     saveDiv.classList.add("vn-save-item-inert")
   } else {
     saveDiv.setAttribute("role", "button")
@@ -143,9 +130,7 @@ export function createSaveItem(
             renderer.loadFromSlot(slot)
           } catch (e) {
             if (!(e instanceof IncompatibleSaveError)) throw e
-            // The answer this row was drawn with went stale: in the editor, adopting the manifest
-            // and a gutter click both reload the story under an open menu. The refused load left the
-            // player where it was, so the row is redrawn the way it would be drawn now.
+            // The story was reloaded under the open menu (the editor can), so redraw the row as it would be drawn now.
             saveDiv.replaceWith(createSaveItem(save, slot, renderer, saving))
             return
           }
@@ -154,8 +139,6 @@ export function createSaveItem(
     })
   }
 
-  // Live on every row, the inert one included: on a save that will not load, deleting it is the one
-  // useful thing left to do.
   const delDiv = document.createElement("div")
   delDiv.innerText = "DEL"
   delDiv.classList.add("vn-save-del")

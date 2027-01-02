@@ -18,8 +18,6 @@ const parseStory = (text: string, manifest: VnManifest): [VnPlayerState, ParserE
   const doc = docs[0]
 
   errors = errors.concat(yamlProblems(doc, lineCounter))
-  // A script is one document too. Everything after a stray `---` used to be dropped in silence, and
-  // that gets much easier to hit now that the URL payload is a `---` separated stream authors see.
   const multiDocument = multiDocumentError(docs, lineCounter, "A script")
   if (multiDocument !== undefined) errors.push(multiDocument)
 
@@ -30,16 +28,12 @@ const parseStory = (text: string, manifest: VnManifest): [VnPlayerState, ParserE
     errors.push(new ParserError("story must be a sequence", getLines(storyNode, lineCounter), ErrorLevel.ERROR))
   } else if (isSeq(storyNode)) {
     const [commands, storyErrors] = storyToCommands(storyNode, doc, lineCounter)
-    // The ids the script named are checked once the whole story is built, not inside the handlers:
-    // a handler returns a command or an error, so reporting from one means dropping the command and
-    // shifting every later index. See core/commands/references.ts.
+    // Checked over the finished list, which keeps its length: saves are recorded against command indices.
     const [checked, referenceErrors] = checkReferences(commands, manifest)
     errors = errors.concat(storyErrors, referenceErrors)
     newState = { ...newState, commands: checked }
   }
 
-  // A duplicate label no longer takes the parse down with it: the first definition wins and each
-  // duplicate reports at its own line. See updateLabels in core/commands/controlFlow/Label.ts.
   const [labeled, labelErrors] = updateLabels(newState)
   newState = labeled
   errors = errors.concat(labelErrors, checkJumpTargets(newState))
@@ -60,9 +54,8 @@ const storyToCommands = (story: YAMLSeq<unknown>, doc: Document, lc: LineCounter
         errors.push(new ParserError(`Unknown anchor *${item.source}.`, getLines(item, lc), ErrorLevel.ERROR))
         continue
       }
-      // Object.create keeps the resolved node on the prototype chain, and with it the internal
-      // type symbol the isX guards read - a spread would drop it, since it is non-enumerable.
-      // The own range shadows the source's, so errors point at where the anchor is dereferenced.
+      // Object.create keeps the node's non-enumerable type symbol, which a spread would drop. The range of
+      // its own points errors at where the anchor is used.
       item = Object.assign(Object.create(source), { range: item.range })
     }
 
@@ -108,7 +101,7 @@ const registeredCommand: NodeToCommand = (item, lc) => {
       if (handler !== undefined) {
         const location = getLines(item, lc)
         const obj = pair.value.toJSON()
-        return handler(obj, location) //toJSON() gives JS object and not JSON. TODO report to maintainer
+        return handler(obj, location)
       } else if (key[0] === key[0].toLowerCase()) {
         return new ParserError(`${key} is not a recognized command.`, getLines(item, lc), ErrorLevel.WARNING)
       }

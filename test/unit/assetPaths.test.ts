@@ -12,9 +12,6 @@ import {
 } from "../../src/domRenderer/assetPaths"
 import { Actor, AudioAsset, isBackgroundColor, SpriteInstance } from "../../src/core/state"
 
-// The one place an asset id becomes a path. Both the renderers and DomRenderer.loadAssets go
-// through it, so what is preloaded and what is looked up can never drift apart.
-
 const actors: Record<string, Actor> = {
   A1: { sprites: { happy: "a1_happy.png", sad: "a1_sad.png" } },
   A2: {},
@@ -41,8 +38,6 @@ describe("audioAssetPath", () => {
     expect(audioAssetPath(audioAssets, "daylight")).toBe("assets/audio/bgm/dayl.ogg")
   })
 
-  // Preloading walks the declarations, so it has files rather than ids. Both halves must agree on
-  // the directory, which is why one is defined in terms of the other.
   it("agrees with the path preloading registers for the same file", () => {
     expect(audioAssetPath(audioAssets, "daylight")).toBe(audioFilePath("bgm/dayl.ogg"))
   })
@@ -83,7 +78,6 @@ describe("spriteAssetPath", () => {
     expect(spriteAssetPath(actors, instance("A9", "happy"))).toBeUndefined()
   })
 
-  // Two actors may declare the same filename; the actor's own directory is what keeps them apart.
   it("files a sprite under its own actor", () => {
     expect(spriteFilePath("A2", "idle.png")).toBe("assets/sprites/A2/idle.png")
   })
@@ -93,8 +87,6 @@ describe("spriteAssetPath", () => {
   })
 })
 
-// The one statement of the id-or-colour split, which the background renderer used to make in three
-// places.
 describe("isBackgroundColor", () => {
   it.each(["#000000", "#fff"])("reads %s as a colour", (image) => {
     expect(isBackgroundColor(image)).toBe(true)
@@ -105,7 +97,6 @@ describe("isBackgroundColor", () => {
   })
 })
 
-// The layout read backwards, which the asset panel's undeclared files sort by.
 describe("locateAsset", () => {
   it("reads a background, an audio file and an actor's sprite back off their paths", () => {
     expect(locateAsset("assets/backgrounds/old/a.png")).toEqual({ kind: "background", file: "old/a.png" })

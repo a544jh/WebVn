@@ -5,10 +5,6 @@ import { pauseMenu } from "../../src/domRenderer/menus/PauseMenu"
 import { VnManifest } from "../../src/core/manifest"
 import { advanceVn, startVn, StartedVn } from "../helpers/vnHarness"
 
-// The now-playing line: what the manifest's audio metadata exists for. The bgm in the committed
-// state is an asset id, and seedState copied the declarations into the state beside it, so the
-// menu has both halves without holding a manifest reference at render time.
-
 const MANIFEST: VnManifest = {
   id: "now-playing",
   title: "Now Playing",
@@ -21,8 +17,6 @@ const MANIFEST: VnManifest = {
   },
 }
 
-// Nothing plays at the first stop, so the test can put the demo's audio into the loader before the
-// first `bgm` command asks for it.
 const script = `
 story:
   - Before any music
@@ -36,8 +30,6 @@ story:
   - Silence
 `
 
-// The renderer's audio loader is keyed by the path DomRenderer.loadAssets would register, and
-// nothing here is fetched: playback is stubbed out below.
 const registerTestAudio = (renderer: DomRenderer): void => {
   const assets = renderer["audioLoader"]["assets"] as Record<string, HTMLAudioElement>
   for (const id in MANIFEST.audioAssets) {
@@ -50,12 +42,9 @@ const openPauseMenu = (started: StartedVn): HTMLDivElement => {
   return started.root
 }
 
-// One line, title and artist together - there is no separate artist element to read.
 const nowPlaying = (root: HTMLDivElement): string | null =>
   root.querySelector(".vn-now-playing-title")?.textContent ?? null
 
-// Chromium's autoplay policy rejects play() without a user gesture, and AudioRenderer does not
-// catch that.
 const realPlay = HTMLMediaElement.prototype.play
 beforeEach(() => {
   HTMLMediaElement.prototype.play = () => Promise.resolve()
@@ -82,8 +71,6 @@ describe("the pause menu's now-playing line", () => {
     expect(nowPlaying(openPauseMenu(started))).toBe("Now playing: Untitled Waltz")
   })
 
-  // An id is a name for the author, not for the player, so a track declared with no metadata has
-  // nothing worth showing.
   it("shows nothing for a track with no title, rather than its id", async () => {
     const started = await startVn(script, { manifest: MANIFEST })
     registerTestAudio(started.renderer)

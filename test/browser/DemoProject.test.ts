@@ -11,15 +11,8 @@ import { immediately } from "../helpers/picker"
 import { manifestNaming } from "../helpers/testManifest"
 import { releaseStoredEditorLock, startEditorFromStore, waitFor } from "../helpers/vnHarness"
 
-// Add demo project, which is a URL import of the demo the app is deployed beside. Here that is the
-// `test-assets/` folder vitest serves, which is what CopyPlugin publishes into `dist/`.
-//
-// **The one suite that adds the real demo.** Its directory is fixed at `webvn-demo`, every add takes
-// that directory's project lock, and `navigator.locks` is origin-wide - so a second suite adding it
-// would contend with this one for the lock and be refused as "open in another tab" roughly whenever
-// the two ran at once. Every other suite imports a fixture whose id is its own.
+// The one suite that may add the real demo: its directory is fixed, so a second would contend for its lock.
 
-// A scratch directory no other suite uses - see test/helpers/opfs.ts.
 const SCRATCH = "test-scratch-demo-project"
 
 const DEMO_FOLDER = new URL("/test-assets/", location.href).href
@@ -64,8 +57,6 @@ describe("Add demo project", () => {
     await addDemo()
 
     expect(await listProjects()).toEqual([{ directory: DEMO, id: DEMO, title: demoManifest.title }])
-    // Exactly the published folder, which is the same list publish writes: the demo's manifest, its
-    // script, and every file its manifest declares - and none of the player's files beside them.
     expect(await filesOf(DEMO)).toEqual([...publishedFiles(demoManifest)].sort())
     expect((await readProject(DEMO)).scriptText).toContain("This is WebVn")
   })
@@ -80,8 +71,6 @@ describe("Add demo project", () => {
   })
 
   it("dates the demo and drops the saves filed under its id", async () => {
-    // Including a reader's saves from `player.html` on the same origin, which on the deployed site is
-    // this one: anything that claims an id drops its saves.
     saveToLocalStorage(DEMO, { seenCommands: [], saves: [] } as never)
 
     await addDemo()
@@ -135,13 +124,9 @@ describe("the demo, once added", () => {
 
     const started = await startEditorFromStore(DEMO)
 
-    // Reaching this line is already most of the proof - the harness awaits a render that finished
-    // with the player stopped, which a story that failed to build or a sub-renderer that threw never
-    // produces. The demo opens with `textbox: close`, so there is no ADV box to read at its first stop.
     expect(started.editor.isManifestValid()).toBe(true)
     expect(started.player.state.title).toBe(demoManifest.title)
     expect(started.player.state.commandIndex).toBeGreaterThan(0)
-    // Every declared file arrived, so the editor has nothing to mark missing.
     expect(await started.renderer.loadAssets(started.player.state)).toEqual([])
   })
 })

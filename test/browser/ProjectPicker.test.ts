@@ -23,10 +23,7 @@ import {
 } from "../helpers/vnHarness"
 import { writeFile } from "../../src/storage/opfs"
 
-// A scratch directory no other suite uses - see test/helpers/opfs.ts.
 const SCRATCH = "test-scratch-project-picker"
-
-// The front door. What it lists, what it opens, and what it does when it cannot open something.
 
 const SCRIPT = "story:\n  - A line\n"
 
@@ -36,8 +33,6 @@ const make = (id: string, title: string): Promise<void> =>
 let pickerRoot: HTMLDivElement
 let opened: string[]
 
-// The picker asks a host to open a project and is told whether it worked. These tests mostly stand
-// in for that host; the round trip below is the one that uses the real boot.
 let refuseWith: RefusalNotice | null = null
 
 const newPicker = (): ProjectPicker =>
@@ -64,8 +59,6 @@ const refusalText = (): string | null => pickerRoot.querySelector(".vn-picker-re
 
 const rowIds = (): string[] => [...pickerRoot.querySelectorAll(".vn-picker-id")].map((elem) => elem.textContent ?? "")
 
-// The row's one meta line: when it was opened, and - where the project can be exported at all - when
-// it last was, after a middle dot.
 const metaLabels = (): string[] =>
   [...pickerRoot.querySelectorAll(".vn-picker-opened")].map((elem) => elem.textContent ?? "")
 
@@ -76,20 +69,13 @@ const newButton = (): HTMLButtonElement | null => pickerRoot.querySelector(".vn-
 const deleteButton = (directory: string): HTMLButtonElement =>
   pickerRoot.querySelector(`.vn-picker-delete[data-vn-project="${directory}"]`) as HTMLButtonElement
 
-// The dialogs are src/chrome/'s, not window.confirm or window.prompt - which is what makes them
-// reachable from a test at all, and is most of the reason they exist.
 const dialog = (): HTMLDialogElement | null => document.querySelector("dialog.vn-dialog")
 
-// **Waited for, not slept past.** A dialog is opened on the far side of at least one store walk, so a
-// fixed sleep is a bet on how loaded the machine is - and it is a bet this suite lost on CI, with
-// `the dialog has no "Title" field`, after `create` grew one more `await` in front of the ask.
 const openDialog = async (): Promise<void> => waitFor("a dialog to open", () => dialog() !== null)
 
 const dialogText = (): string =>
   [...(dialog()?.querySelectorAll(".vn-dialog-title, .vn-dialog-body") ?? [])].map((elem) => elem.textContent).join(" ")
 
-// A field's own note, once it is wearing a problem rather than its hint. On the field it belongs to,
-// which is the whole argument against window.prompt.
 const dialogProblem = (): string | null =>
   (dialog()?.querySelector(".vn-dialog-hint-problem") as HTMLElement | null)?.textContent ?? null
 
@@ -101,8 +87,6 @@ const field = (label: string): HTMLInputElement => {
   return row.querySelector("input") as HTMLInputElement
 }
 
-// Typing, rather than assigning: the id field tracks the title through `input` events, and that is
-// the behaviour under test.
 const typeInto = (input: HTMLInputElement, text: string): void => {
   input.value = text
   input.dispatchEvent(new Event("input", { bubbles: true }))
@@ -130,15 +114,10 @@ describe("the picker's list", () => {
     await newPicker().render()
 
     expect(rowTitles()).toEqual(["A Story", "B Story"])
-    // What the project is addressed by, as opposed to what it is called: its folder, its save key
-    // and its export filename. Two projects may be called the same and only one can be `a-story`.
     expect(rowIds()).toEqual(["a-story", "b-story"])
   })
 
   it("orders by when each project was created, oldest first", async () => {
-    // Creation order rather than recency, so the list does not reorder itself under the author.
-    // OPFS cannot supply it - measured 2026-09-05, it enumerates by name with no insertion
-    // component - so the date is recorded as each project is created.
     await make("a-story", "A Story")
     await make("b-story", "B Story")
     await make("c-story", "C Story")
@@ -152,9 +131,6 @@ describe("the picker's list", () => {
   })
 
   it("does not move a row when its project is opened", async () => {
-    // The whole point of ordering by creation. Under recency ordering every trip back from a project
-    // reshuffled the list, and the spatial memory of where each row sits is worth more than having
-    // the likeliest one on top.
     await make("a-story", "A Story")
     await make("b-story", "B Story")
     await make("c-story", "C Story")
@@ -197,8 +173,6 @@ describe("the picker's list", () => {
   })
 
   it("puts a project it has no creation date for above the ones it has", async () => {
-    // Everything that predates this file recording a date - an author's existing library - is older
-    // than everything that has one, and sorts among its own kind by the name it is addressed under.
     await make("newer-story", "Newer")
     await make("older-story", "Older")
     await writeEditorState({ created: { "newer-story": daysAgo(1) } })
@@ -209,8 +183,6 @@ describe("the picker's list", () => {
   })
 
   it("says when each project was last opened, and says so when one never has been", async () => {
-    // Rows in creation order - `opened-story` first, because it was made first - each carrying its
-    // own last-opened line.
     await make("opened-story", "Opened")
     await make("fresh-story", "Fresh")
     await writeEditorState({
@@ -225,8 +197,6 @@ describe("the picker's list", () => {
   })
 
   it("records the moment a project is opened, and says so on its row", async () => {
-    // Written by the boot, not by the picker - but the picker is what it is for. It is the row's
-    // line rather than the sort: recency survives as information without moving anything.
     await make("a-story", "A Story")
     await make("z-story", "Z Story")
     const booted = await bootEditor(
@@ -249,19 +219,13 @@ describe("the picker's list", () => {
   })
 
   it("lists a project whose manifest does not parse, under its directory name", async () => {
-    // The state the store deliberately keeps listable: it is an author's project with a typo in it,
-    // and this is the one place they would go to open it and fix it.
     await createProject("broken-story", { manifestText: "formatVersion: 1\nid: [unclosed\n", scriptText: SCRIPT })
 
     await newPicker().render()
 
     expect(rowTitles()).toEqual(["broken-story"])
-    // And no id line: none has been declared, and the title is already the directory - the two
-    // would be the same word twice.
     expect(rowIds()).toEqual([])
     expect(pickerRoot.querySelector(".vn-picker-unparsed")?.textContent).toContain("does not parse")
-    // A directory name is an identifier rather than a name, so the row says which kind of word it is
-    // by wearing the face the script does.
     expect(pickerRoot.querySelector(".vn-picker-title")?.classList.contains("vn-picker-identifier")).toBe(true)
     rows()[0].click()
     await settle()
@@ -277,7 +241,6 @@ describe("the picker's list", () => {
     expect(bar.querySelector(".vn-picker-caption")?.textContent).toBe("Projects")
     expect(bar.contains(newButton())).toBe(true)
     expect(bar.contains(demoButton())).toBe(true)
-    // The canvas's order, which puts the two imports together.
     expect([...bar.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
       "Add demo project",
       "Import from URL",
@@ -287,7 +250,6 @@ describe("the picker's list", () => {
   })
 
   it("walks the store again on every render rather than remembering what it found", async () => {
-    // Enumeration is the truth about what exists, and there is no index file, ever.
     const picker = newPicker()
     await picker.render()
     expect(rows()).toHaveLength(0)
@@ -319,16 +281,12 @@ describe("opening a project from the picker", () => {
     await newPicker().render()
 
     rows()[0].click()
-    // The host is asked asynchronously and the banner is drawn by the render that follows it.
     await waitFor("the refusal banner", () => refusalText() !== null)
 
     expect(refusalText()).toContain("a-story")
     expect(refusalText()).toContain("another tab")
-    // Inside the panel and above the rows, because it is news about this list - the row it names is
-    // directly under it.
     const panel = pickerRoot.querySelector(".vn-picker-panel") as HTMLElement
     expect(panel.contains(pickerRoot.querySelector(".vn-picker-refusal"))).toBe(true)
-    // Still a place they can stay: the list is under the banner, and nothing was lost.
     expect(rowTitles()).toEqual(["A Story"])
   })
 })
@@ -343,13 +301,10 @@ describe("leaving the picker", () => {
     picker.stop()
     expect(pickerRoot.children).toHaveLength(0)
 
-    // The element is detached, but a click on it is exactly what a superseded view answering its old
-    // listeners looks like.
     row.click()
     await settle()
     expect(opened).toEqual([])
 
-    // And a render that was already in flight paints nothing over whatever replaced it.
     await picker.render()
     expect(pickerRoot.children).toHaveLength(0)
   })
@@ -364,7 +319,6 @@ describe("what the picker says about storage", () => {
   })
 })
 
-// The round trip the host performs, with the real boot underneath it: pick, open, type, come back.
 describe("picker to editor and back", () => {
   it("opens a project, closes it on the way back, and lists it first", async () => {
     await make("a-story", "A Story")
@@ -399,16 +353,13 @@ describe("picker to editor and back", () => {
     if (booted === null) throw new Error("the picker did not open a project")
     expect(booted.directory).toBe("b-story")
 
-    // Typed and left straight away, without waiting out the debounce: close is what makes that safe.
     typeCharacter({ editorRoot: vnEditorDiv }, "  - Typed before going back\n")
     picker.stop()
     await booted.close()
 
     expect((await readProject("b-story")).scriptText).toContain("Typed before going back")
     expect(Object.keys((await readEditorState()).lastOpened ?? {})).toEqual(["b-story"])
-    // And the order the picker comes back to is the one it left, because opening moves nothing.
     expect((await readEditorState()).created).toHaveProperty("a-story")
-    // The lock is let go on the way out, so the same project can be opened again.
     const again = await takeProjectLock("b-story")
     expect(again).not.toBe(null)
     await again?.release()
@@ -419,8 +370,6 @@ describe("picker to editor and back", () => {
   })
 })
 
-// A directory with no manifest is not a project, so it is not listed - the sweep that removes one is
-// a later ticket's, and until then it is invisible rather than shown as a broken row.
 describe("what is not a project", () => {
   it("does not list a directory with no manifest", async () => {
     await make("a-story", "A Story")
@@ -445,8 +394,6 @@ describe("making a project", () => {
     await waitFor("the project to be opened", () => opened.length > 0)
 
     expect((await listProjects()).map((project) => project.directory)).toEqual(["the-lighthouse-keeper"])
-    // Unlike Add demo project, this one opens what it made: populating the library and starting work
-    // are different intents.
     expect(opened).toEqual(["the-lighthouse-keeper"])
   })
 
@@ -479,7 +426,6 @@ describe("making a project", () => {
   })
 
   it("leaves the id empty when the title slugifies to nothing, and invents none", async () => {
-    // A project called `project-1` because the slugifier gave up is worse than being asked.
     await newPicker().render()
     newButton()?.click()
     await openDialog()
@@ -495,9 +441,6 @@ describe("making a project", () => {
   })
 
   it("refuses a blank title, which would mint a manifest that does not parse", async () => {
-    // The schema has `title: z.string().min(1)`, so a blank one reaches the author as a red gutter
-    // on their brand-new project - the exact first impression minting exists to avoid, arrived at
-    // from the other side.
     await newPicker().render()
     newButton()?.click()
     await openDialog()
@@ -521,10 +464,7 @@ describe("making a project", () => {
     pressConfirm()
     await settle()
 
-    // The one rule, from the one place that states it - not a second copy that can drift from the
-    // directory name, the export filename and the save key it also has to hold for.
     expect(dialogProblem()).toContain("a-z")
-    // And the field itself is marked, so which one is wrong reads before the sentence does.
     expect(field("Id").classList.contains("vn-dialog-input-problem")).toBe(true)
     expect(await listProjects()).toEqual([])
     pressCancel()
@@ -547,8 +487,6 @@ describe("making a project", () => {
   })
 
   it("creates the project but leaves the author on the picker when the lock is refused", async () => {
-    // Another tab can hold projects/<id>/ if that id was just deleted and re-made, or if two tabs
-    // race the same new id.
     refuseWith = {
       lead: `"new-story" is already open in another tab.`,
       detail: "Close it there, or pick a different project.",
@@ -594,14 +532,10 @@ describe("deleting a project", () => {
 
     expect(rowDirectories()).toEqual(["kept"])
     expect(await listProjects()).toHaveLength(1)
-    // Still on the picker: auto-opening something because you deleted something else is not a thing
-    // to want.
     expect(opened).toEqual([])
   })
 
   it("drops the project's saves with it, so a reused id inherits nothing", async () => {
-    // The same rule as the creation date: an id is reusable, and a save left behind under one is a
-    // save the next project to claim that id opens on - paths through a story it does not have.
     await make("doomed", "Doomed")
     localStorage.setItem("vn-save-doomed", JSON.stringify({ seenCommands: [[0, 5]], saves: [] }))
     await newPicker().render()
@@ -627,8 +561,6 @@ describe("deleting a project", () => {
   })
 
   it("refuses to delete a project another tab holds, and removes nothing", async () => {
-    // A tree another tab is writing into must not be removed underneath it. The same policy the
-    // recovery sweep needs, taken here rather than invented twice.
     await make("held-story", "Held")
     const held = await takeProjectLock("held-story")
     if (held === null) throw new Error("the lock was already held before the test started")
@@ -646,8 +578,6 @@ describe("deleting a project", () => {
   })
 
   it("leaves an empty picker offering both New project and Add demo project", async () => {
-    // Nothing re-seeds: there is no automatic seed at all, only the button, which is always there. An
-    // author who deleted everything on purpose can get the story back.
     await make("picker-last-story", "The last one")
     await newPicker().render()
 

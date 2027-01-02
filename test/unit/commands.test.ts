@@ -50,8 +50,6 @@ describe("decision", () => {
 describe("jump", () => {
   it("accepts the string form", () => expectAccepted("jump", "loop"))
   it("accepts the conditional form", () => expectAccepted("jump", { to: "loop", if: ["$a", "==", 1] }))
-  // Regression: z.unknown() is optional in zod, so a missing "if" once reached
-  // parseBooleanExpression(undefined) and threw a TypeError out of the parser.
   it("rejects the map form without an if", () => expectRejected("jump", { to: "loop" }))
   it("rejects a null if", () => expectRejected("jump", { to: "loop", if: null }))
   it("rejects a missing to", () => expectRejected("jump", { if: ["$a", "==", 1] }))

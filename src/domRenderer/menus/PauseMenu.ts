@@ -33,13 +33,7 @@ export function pauseMenu(root: HTMLDivElement, renderer: DomRenderer): void {
   root.appendChild(container)
 }
 
-// What is playing, as the manifest describes it. Both halves are already in reach: the committed
-// state holds the bgm asset id, and `seedState` copied the declarations in beside it - so the menu
-// looks a track up without holding a reference to the manifest.
-//
-// An id is a name for the author, not for the player, so an undeclared or untitled track shows
-// nothing at all rather than its id. An uncredited one drops the "by" rather than the whole line:
-// the title is the part worth reading.
+// Null for an undeclared or untitled track: an id is for the author, not the reader.
 function nowPlayingElem(renderer: DomRenderer): HTMLDivElement | null {
   const state = renderer.getCommittedState()
   const bgm = state?.animatableState.audio.bgm
@@ -60,7 +54,6 @@ function nowPlayingElem(renderer: DomRenderer): HTMLDivElement | null {
   return elem
 }
 
-// A disabled item gets no click listener at all, so it is inert rather than merely greyed out.
 function createItem(text: string, action: () => void, disabled = false): HTMLDivElement {
   const elem = document.createElement("div")
   elem.setAttribute("role", "button")

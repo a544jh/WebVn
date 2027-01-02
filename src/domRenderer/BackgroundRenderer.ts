@@ -17,16 +17,9 @@ export class BackgroundRenderer {
   private currentRenderable: Renderable
   private needMoreFrames: boolean
 
-  // Set once the session is over, and never unset. **Not `needMoreFrames = false`**, which is what
-  // this used to do and which does nothing in the only case that matters: `renderFrame` reassigns
-  // that field from the renderable on every tick, so a frame already queued at teardown overwrites
-  // the false and reschedules as if nothing had happened. A one-way flag is the difference between
-  // stopping the loop and asking it nicely.
+  // A one-way flag, because `renderFrame` reassigns `needMoreFrames` on every tick.
   private stopped = false
 
-  // Stops the animation loop below, which reschedules itself through `requestAnimationFrame` for as
-  // long as a transition or a pan has frames left. After a teardown the canvas it draws into is
-  // detached, so the frames go nowhere - but they keep being asked for.
   public teardown(): void {
     this.stopped = true
     this.needMoreFrames = false
@@ -49,8 +42,6 @@ export class BackgroundRenderer {
     vnRoot.appendChild(this.root)
   }
 
-  // `state.image` is a background id after the manifest became a symbol table - or a colour, which
-  // is the one thing it can be that no manifest declares - so the declarations come with it.
   public async render(state: Background, backgrounds: Record<string, string>, animate: boolean): Promise<void> {
     const prev = this.renderer.getCommittedState()?.animatableState.background
     if (state.shouldTransition || state.panTo !== prev?.panTo) {
@@ -86,8 +77,6 @@ export class BackgroundRenderer {
         this.currentRenderable = newTransition
         return promise
       } else {
-        // bgPan
-
         const newPan = this.makeRenderable(state, backgrounds, state.panDuration)
 
         this.currentRenderable = newPan
@@ -105,17 +94,7 @@ export class BackgroundRenderer {
     return Promise.resolve()
   }
 
-  // Repaint what is already on screen, from the assets as they now are.
-  //
-  // **For the one caller that changed an asset's bytes without changing any state**: the asset
-  // panel's replace, through `DomRenderer.loadAssets({ rebuild })`. `render` above cannot do it and
-  // must not be made to - it rebuilds the renderable only when the background moved
-  // (`shouldTransition`, or a pan whose viewbox changed), and a replace moves nothing, which is
-  // exactly what keeps the render loop cheap when a story advances a line of text.
-  //
-  // A colour holds no asset, so there is nothing for new bytes to change about it. A build that
-  // throws is logged rather than raised: this is repainting something that is already on screen, so
-  // the frame that is there is a better outcome than an exception out of a file picker.
+  // Redraws what is on screen after an asset's bytes were replaced, which `render` skips since no state changed.
   public repaint(state: Background, backgrounds: Record<string, string>): void {
     if (this.stopped || isBackgroundColor(state.image)) return
     try {
@@ -154,11 +133,6 @@ export class BackgroundRenderer {
     return [transition, newRenderable]
   }
 
-  // What the background is, as something that can paint itself: a flat colour, or the declared
-  // image panning between its two viewboxes. The three callers differ only in how long it takes -
-  // a transition and a pan run for the authored duration, an unanimated render lands on the last
-  // frame immediately - so this is also the single statement of the id-or-colour split that used
-  // to be made three times.
   private makeRenderable(state: Background, backgrounds: Record<string, string>, duration: number): Renderable {
     if (isBackgroundColor(state.image)) {
       return new StaticColor(state.image, duration, this.lastTick)

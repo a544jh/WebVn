@@ -20,9 +20,7 @@ class Sfx extends Command {
     }
   }
 
-  // No exemption, `stop` included: the manifest refuses `stop` as an audio id and `apply` has no
-  // stop handling the way `bgm` does, so `sfx: stop` is the one spelling that provably cannot work
-  // and would otherwise be the one spelling that never warns.
+  // `stop` is deliberately not exempt: only `bgm` handles it, so `sfx: stop` has to warn.
   public references(): Reference[] {
     return [{ kind: "audio", id: this.cmd }]
   }

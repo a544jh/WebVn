@@ -1,27 +1,13 @@
-/* The design language, as values.
-
-   A token exists here for one of two reasons: the value is used more than once, or it is also
-   spelled in another layer (another stylesheet, or TypeScript). A value that is used once and stays
-   in this file is left as a literal - the stage's 1280x720, the nametag's heavier 3px shadow, the
-   enabled-toggle's mediumspringgreen - because naming those buys nothing and a token nobody reuses
-   is just indirection. Redefining this block is what a second theme would mean. */
+/* The stage's design tokens. Only values used more than once, here or in another layer, get one. */
 :root {
-  /* The face is fetched from Google Fonts by both html files, so the fallback is what the stage
-     wears when that fetch fails - previously the browser's default, which is not even monospaced.
-     The debug panel had named this fallback for itself and now gets it from here. */
   --vn-font: "Source Code Pro", monospace;
   --vn-font-size-story: 32px;
   --vn-font-size-ui: 28px;
-  /* Lines that are read rather than clicked: the pause menu's now-playing line, and the note on a save
-     that will not load. 9px on a phone held sideways, so nothing a reader has to act on is set in it. */
   --vn-font-size-small: 16px;
 
   --vn-text-color: white;
-  /* Hard offset, no blur. Was written both as `0` and as `0px` across the six rules that had it. */
   --vn-text-shadow: 2px 2px 0 black;
 
-  /* One panel fill for every surface that floats over the scene, and the lighter value it takes
-     under a pointer. animations.css interpolates between exactly these two. */
   --vn-surface: rgba(0, 0, 0, 0.4);
   --vn-surface-active: rgba(0, 0, 0, 0.2);
 
@@ -111,7 +97,7 @@ body {
 }
 
 #vn-decision-renderer {
-  height: 73.6%; /*with textbox shown TODO handle without*/
+  height: 73.6%;
   display: flex;
   flex-direction: column;
   justify-content: space-evenly;
@@ -299,7 +285,6 @@ body {
   overflow-y: scroll;
 }
 
-/* The right padding keeps the label clear of the delete square. */
 .vn-save-item {
   position: relative;
   height: 100px;
@@ -311,8 +296,6 @@ body {
   height: 30px;
 }
 
-/* A target rather than a word in the corner: a square the height of the row, which is 54px on a phone
-   held sideways. On a save that will not load it is the one thing left to do. */
 .vn-save-del {
   position: absolute;
   right: 0;
@@ -325,11 +308,7 @@ body {
   background-color: var(--vn-surface);
 }
 
-/* A save that will not load: its label fades and a note says why, inside the row's own 100px - two
-   28px label lines and two 20px note lines. The opacity alone, not the disabled colour as well: a
-   disabled menu item is one word whose place says what it is, while this label is the only thing
-   saying WHICH save it is, and the pair of them leaves it unreadable on a phone. Inert in Load only;
-   in Save the row stays live, since overwriting it is a perfectly good use of the slot. */
+/* A save that will not load. Inert in Load only; in Save the row stays live, since it can be overwritten. */
 .vn-save-item-inert .vn-save-label {
   opacity: var(--vn-disabled-opacity);
 }
@@ -361,8 +340,6 @@ body {
   top: 0;
 }
 
-/* The pause menu's now-playing line. Placed away from the menu items rather than among them: it is
-   something to read, not something to click. */
 .vn-now-playing {
   position: absolute;
   bottom: 12%;
@@ -381,11 +358,6 @@ body {
   font-weight: 600;
 }
 
-/* The stage's own dialog - the three save confirms and the loop guard's error - built from the stage's
-   own kind of box: one translucent box holding the text and one per answer, with no panel round them
-   and no outline. It is drawn inside .vn-menu-container, so it goes fullscreen with the story, and
-   centred in the stage ABOVE the nametag (whose bottom is 25.8%): its boxes are translucent, and a line
-   of story text under them would read through the question. */
 .vn-stage-dialog {
   position: absolute;
   inset: 0 0 26% 0;
@@ -395,8 +367,7 @@ body {
   justify-content: center;
 }
 
-/* While a question is up the save list is hidden rather than covered - covered, its white text read
-   through the question - and Return with it, since Cancel is the way back. */
+/* Hidden rather than covered: the boxes are translucent, and the list would show through the question. */
 .vn-menu-with-dialog > .vn-saves-container,
 .vn-menu-with-dialog > .vn-save-return {
   visibility: hidden;
@@ -440,9 +411,6 @@ body {
   gap: 12px;
 }
 
-/* A decision item's two fills, at rest and under the pointer - but not its blink when chosen. Neither
-   answer is marked out: the question says what the act is. 88px tall, so 48px on a phone held
-   sideways. */
 .vn-stage-dialog-answer {
   flex: 1;
   height: 88px;

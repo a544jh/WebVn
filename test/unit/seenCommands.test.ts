@@ -4,12 +4,6 @@ import { TEST_MANIFEST } from "../helpers/testManifest"
 import { VnPlayer } from "../../src/core/player"
 import { YamlParser } from "../../src/yamlParser/YamlParser"
 
-// Seen marks are global and permanent - across undo, save slots and replays - because they are what
-// skip mode reads. Every seedState call mints its own ConsecutiveIntegerSet, so what used to keep
-// them alive across a reparse (one shared mutable instance, spread from state to state) is gone and
-// VnPlayer carries them by hand. Nothing else covers reloadStory: no test mounts a VnEditor, and the
-// demo suite's seen-command assertions go through the constructor's save data instead.
-
 const manifest = { ...TEST_MANIFEST, actors: { A1: { name: "Actor" } } }
 
 const script = `
@@ -26,8 +20,6 @@ const parse = (): ReturnType<typeof YamlParser.parseStory>[0] => {
   return state
 }
 
-// The boot both entry points do: a player seeded from the manifest, handed the parsed story, and
-// run to its first stop (the renderer's run, which is not a recorded advance).
 const startPlayer = (): VnPlayer => {
   const player = new VnPlayer(seedState(manifest))
   player.loadState(parse())
@@ -35,7 +27,6 @@ const startPlayer = (): VnPlayer => {
   return player
 }
 
-// One user press of "advance", plus the automatic run to the next stop.
 const press = (player: VnPlayer): void => {
   player.advance()
   while (!player.state.stopAfterRender) player.advance()
@@ -59,8 +50,6 @@ describe("seen commands", () => {
     const player = startPlayer()
     press(player)
     press(player)
-    // Undone, so the path replayed on reload no longer reaches these commands. Only a set carried
-    // over from the old state still knows they were read.
     player.undo()
     player.undo()
     expect(player.state.commandIndex).toBe(1)

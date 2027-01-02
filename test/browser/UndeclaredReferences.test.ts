@@ -4,10 +4,6 @@ import { DomRenderer } from "../../src/domRenderer/DomRenderer"
 import { backgroundFilePath } from "../../src/domRenderer/assetPaths"
 import { advanceVn, SCENE_HEIGHT, SCENE_WIDTH, startVnWithErrors, textBoxText } from "../helpers/vnHarness"
 
-// The regression net for the whole of ticket 03: this exact script threw out of DomRenderer.render
-// before the parser started checking the ids a script names. Now the `bg` naming an id nobody
-// declared is a no-op, so the background that is up stays up and the story plays on.
-
 const MANIFEST: VnManifest = {
   id: "undeclared-references",
   title: "Undeclared References",
@@ -33,8 +29,6 @@ story:
   - Still playing
 `
 
-// The declared file, as a scene-sized rectangle put straight into the renderer's image loader, so
-// the background renders without a network fetch.
 const registerTestBackground = async (renderer: DomRenderer): Promise<void> => {
   const canvas = document.createElement("canvas")
   canvas.width = SCENE_WIDTH
@@ -50,7 +44,6 @@ const registerTestBackground = async (renderer: DomRenderer): Promise<void> => {
   assets[backgroundFilePath("a.png")] = img
 }
 
-// What the scene is actually painted with, read off the canvas the background renderer owns.
 const paintedBackground = (root: HTMLDivElement): number[] => {
   const canvas = root.querySelector("#vn-background-renderer") as HTMLCanvasElement
   const ctx = canvas.getContext("2d")
@@ -70,8 +63,6 @@ describe("a background the manifest does not declare", () => {
     expect(textBoxText(started.root)).toBe("The declared background is up")
     expect(paintedBackground(started.root)).toEqual(BG_COLOR)
 
-    // Past the undeclared one: the frame is unchanged, the line after it is said, and the render
-    // came to rest rather than throwing.
     await advanceVn(started)
     expect(textBoxText(started.root)).toBe("Still playing")
     expect(paintedBackground(started.root)).toEqual(BG_COLOR)

@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { projectInUrl, urlForProject } from "../../src/projectUrl"
 
-// The parameter, read and written. `browserNavigation` is not covered here and is not meant to be:
-// it is four one-line members over `location` and `history` with no decision in any of them, and
-// everything with a decision in it is either in these two functions or in AppShell.
-
 const PAGE = "https://example.test/webvn/index.html"
 
 describe("reading the open project out of a URL", () => {
@@ -25,9 +21,6 @@ describe("reading the open project out of a URL", () => {
   })
 
   it("hands back what it was given rather than validating it", () => {
-    // Deliberate: `isProject` is the question that matters and answers false for anything OPFS will
-    // not even name, so a malformed parameter becomes "there is no project called that" rather than
-    // a silent drop to the picker.
     expect(projectInUrl(`${PAGE}?project=..%2Fetc`)).toBe("../etc")
   })
 })

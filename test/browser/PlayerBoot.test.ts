@@ -4,11 +4,6 @@ import { encodePayload } from "../../src/scriptUrl"
 import { clearSaves, createVnRoot, textBoxText } from "../helpers/vnHarness"
 import { manifestNaming } from "../helpers/testManifest"
 
-// The player booting the way `player.html` does, through the function its entry point calls - so
-// the path that ships is the path under test. It fetches its story from the folder it is told it is
-// served from, and the folder here is the one vitest serves `test-assets/` as: the demo, laid out the
-// way `dist/` lays it out.
-
 const served = (path: string): string => new URL(path, location.href).href
 
 const DEMO_FOLDER = served("/test-assets/")
@@ -32,9 +27,7 @@ const expectBooted = (result: PlayerBoot): BootedPlayer => {
 
 beforeEach(() => {
   title = document.title
-  // Only the payload's id. Booting the demo reads its saves and writes none - the renderer saves on an
-  // advance - and `webvn-demo`'s saves belong to test/browser/DemoProject.test.ts, which asserts on
-  // them: localStorage is origin-wide, so clearing them here could race that suite.
+  // Only the payload's id: localStorage is origin-wide, and DemoProject.test.ts asserts on the demo's saves.
   clearSaves(PAYLOAD_ID)
 })
 
@@ -49,8 +42,6 @@ describe("the player, booted from the folder it is served from", () => {
     const result = expectBooted(await boot(DEMO_FOLDER))
     await result.firstStop
 
-    // Resolved against the folder rather than against the page: relative to the runner's own
-    // document, `assets/backgrounds/a.png` is a 404 and every declared file would be reported here.
     expect(result.missing).toEqual([])
     expect(result.player.state.id).toBe("webvn-demo")
     expect(result.player.state.commandIndex).toBeGreaterThan(0)
@@ -85,8 +76,6 @@ describe("the player, booted from the folder it is served from", () => {
   })
 
   it("says a page opened from the disk has to be served from a web host", async () => {
-    // What a reader does first after extracting a published zip, and a page on `file:` may not fetch
-    // its neighbours - so the YAML fetch is what fails, and the refusal has to say why.
     const result = await boot("file:///home/someone/Downloads/my-story-published/")
 
     expect(result.kind).toBe("refused")

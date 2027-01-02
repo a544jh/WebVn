@@ -18,23 +18,13 @@ import { immediately, NO_DEMO } from "../helpers/picker"
 import { manifestNaming } from "../helpers/testManifest"
 import { waitFor } from "../helpers/vnHarness"
 
-// Import from URL against real fetch and real OPFS: the folders are ones vitest serves out of this
-// repo, which makes them same-origin published folders - `test/fixtures/published/`, each one a way
-// for a folder to be wrong. What an address means is settled in `test/unit/publishedFolder.test.ts`.
-
-// A scratch directory no other suite uses - see test/helpers/opfs.ts.
 const SCRATCH = "test-scratch-url-import"
 
-// **Every fixture's id is this suite's**, because `navigator.locks` is origin-wide: the demo's id
-// belongs to the one suite that adds the demo, and anything this suite imports it names itself.
 const COMPLETE = "url-import-complete"
 
 const FIXTURES = new URL("/test/fixtures/published/", location.href).href
 const folder = (name: string): string => `${FIXTURES}${name}/`
 
-// **The same folders, from another origin that sends no CORS headers**: a server of the browser
-// project's own, started in Node by `serveWithoutCors` in vitest.config.mts, on 127.0.0.1 and a port of
-// its own - so a different origin from this page, and one this page cannot read.
 let withoutCors = ""
 const crossOrigin = (name: string): string => `${withoutCors}${name}/`
 
@@ -42,8 +32,6 @@ beforeAll(async () => {
   withoutCors = await commands.serveWithoutCors()
 })
 
-// Every file a project holds, as paths inside it - which is what "exactly these files" is asserted
-// over, rather than a list of the ones a test thought to check.
 const filesOf = async (directory: string): Promise<string[]> => {
   const root = await storeRoot(SCRATCH)
   const paths: string[] = []
@@ -67,8 +55,6 @@ describe("importing a published folder from its address", () => {
     const result = await importFromUrl(folder("complete"))
 
     expect(result).toEqual({ kind: "imported", directory: COMPLETE, title: "A Published Story", overwrote: false })
-    // Not the player's page beside them, and not a file the folder has that the manifest does not
-    // name - and the background two ids declare, once.
     expect(await filesOf(COMPLETE)).toEqual([
       "assets/audio/thump.ogg",
       "assets/backgrounds/room.png",
@@ -96,15 +82,12 @@ describe("importing a published folder from its address", () => {
   })
 
   it("files the project under its manifest's id, whatever the address says", async () => {
-    // `complete/` is the folder's name; `url-import-complete` is the project's.
     await importFromUrl(folder("complete") + "index.html?from=somewhere#top")
 
     expect((await listProjects()).map((project) => project.directory)).toEqual([COMPLETE])
   })
 
   it("dates the new project and drops the saves filed under its id", async () => {
-    // Anything that claims an id drops its saves: a reader's playthrough of a published build with
-    // the same id describes a story this project may not have.
     saveToLocalStorage(COMPLETE, { seenCommands: [], saves: [] } as never)
 
     await importFromUrl(folder("complete"))
@@ -123,9 +106,6 @@ describe("a published folder refused", () => {
   })
 
   it("leaves nothing in the library once the picker has redrawn", async () => {
-    // The file that failed came after one that arrived, so the import had written into its directory
-    // before it stopped. That directory has no manifest - the commit is the last write - and the
-    // sweep every picker render runs is what takes it away.
     await expectRefused(folder("missing-file"))
     await recoverProjects()
 
@@ -170,9 +150,6 @@ describe("a published folder refused", () => {
   })
 
   it("refuses a site that answers without CORS headers, and says a missing manifest looks the same", async () => {
-    // Read from another origin, a complete published folder is unreadable without the headers - and the
-    // response a page may see in its place is opaque, so a folder that exists cannot be told apart
-    // from an address with nothing at it. The banner has to say both.
     const refusal = await expectRefused(crossOrigin("complete"))
 
     expect(refusal.problem).toBe("it does not allow its files to be used by other sites")
@@ -188,13 +165,10 @@ describe("a published folder refused", () => {
     const withNothing = await expectRefused(crossOrigin("no-manifest"))
 
     expect(withNothing).toEqual(withManifest)
-    // And it is the CORS refusal both times: a host that answered is not one that could not be reached.
     expect(withNothing.advice).toContain("without CORS headers")
   })
 
   it("keeps the saves filed under the id, since nothing claimed it", async () => {
-    // A refusal that leaves nothing behind has to leave nothing behind in localStorage too: on the deployed site a reader's
-    // playthrough of the published build lives there, and a flaky network is not a reason to lose it.
     const id = "url-import-missing-file"
     saveToLocalStorage(id, { seenCommands: [], saves: [{ timestamp: 1, path: [3] }] } as never)
     try {
@@ -235,7 +209,6 @@ describe("an id already in the library", () => {
       manifestText: manifestNaming(COMPLETE, "Mine"),
       scriptText: "story:\n  - My own line\n",
     })
-    // The two YAML files have to be fetched to learn the id; nothing after them may be.
     const fetched = performance.getEntriesByType("resource").map((entry) => entry.name)
     expect(fetched.filter((name) => name.includes("/complete/assets/"))).toEqual([])
   })
@@ -326,7 +299,6 @@ describe("the picker's Import from URL", () => {
       `${location.host} was not imported: assets/backgrounds/gone.png is missing there. ` +
         "The story declares that file, but the site does not have it."
     )
-    // Drawn after the sweep, so the half-written directory is already gone.
     expect(await listProjectDirectories()).toEqual([])
   })
 
@@ -356,7 +328,6 @@ describe("the picker's Import from URL", () => {
 
 declare module "vitest/browser" {
   interface BrowserCommands {
-    // vitest.config.mts: the address of a server that answers without CORS headers.
     serveWithoutCors: () => Promise<string>
   }
 }

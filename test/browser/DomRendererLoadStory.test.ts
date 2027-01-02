@@ -27,10 +27,6 @@ story:
 describe("DomRenderer.loadStory", () => {
   it("plays nothing until it is handed a story, even when the player already holds one", async () => {
     const root = createVnRoot()
-    // The player is built around the story here, which is the one arrangement where a renderer that
-    // booted itself would look correct. It still must not: an entry point that loads its script
-    // asynchronously puts the story in afterwards, and a boot already in flight then walks a story
-    // it was never given, stepping commands nobody asked for.
     const player = new VnPlayer(parse(first))
     new DomRenderer(root, player)
     await settle()
@@ -44,8 +40,6 @@ describe("DomRenderer.loadStory", () => {
     const player = new VnPlayer(seedState(TEST_MANIFEST))
     const renderer = new DomRenderer(root, player)
 
-    // The standalone player gunzips the script out of the URL first, so its story lands a few
-    // microtasks after the renderer exists rather than before it.
     await settle()
     const stop = nextStop(renderer, player)
     renderer.loadStory(parse(first), false)
@@ -65,15 +59,11 @@ describe("DomRenderer.loadStory", () => {
     await stop
     await settle()
 
-    // The superseded boot must not advance the story that replaced it.
     expect(textBoxText(root)).toBe("Second story, first line")
     expect(player.state.commandIndex).toBe(1)
   })
 })
 
-// The reason the boot renders every frame instead of jumping to the first stop: an animated boot is
-// what plays an intro. The player wants that, the editor does not - reloading a script while writing
-// should land on the first stop, not replay the opening every time.
 describe("loadStory animate flag", () => {
   const intro = `
 story:

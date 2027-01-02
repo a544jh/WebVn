@@ -29,13 +29,11 @@ function makeState(commands: Command[]): VnPlayerState {
   return updateLabels({ ...seedState(TEST_MANIFEST), commands })[0]
 }
 
-// Mirrors DomRenderer's render loop: keep advancing until the state wants an interaction.
-// These auto-advances are not recorded in the path (VnPlayer only records advances made from a stop).
+// What DomRenderer's render loop does. These advances are not recorded in the path.
 function autorun(player: VnPlayer): void {
   while (!player.state.stopAfterRender) player.advance()
 }
 
-// One user press of "advance"
 function press(player: VnPlayer): void {
   player.advance()
   autorun(player)
@@ -46,7 +44,6 @@ function loadShorthand(start: VnPlayerState, shorthand: number[]): VnPlayerState
   return state
 }
 
-// The refusal reason a replay jump carries, or a failure if it went through or threw something else.
 function refusalReason(fn: () => unknown): string {
   try {
     fn()
@@ -57,7 +54,6 @@ function refusalReason(fn: () => unknown): string {
   throw new Error("expected the replay jump to be refused")
 }
 
-// A script with a decision, both branches joining up via jump/labels.
 // Index:      0           1           2         3          4            5            6          7          8             9           10
 // Stops at "one", at "two"+decision (a Say directly before a Decision doesn't stop), then per branch.
 function branchingScript(): Command[] {
@@ -177,7 +173,6 @@ describe("State.goToCommandDirect", () => {
   })
 
   it("applies only that command, leaving the rest of the scene as it found it", () => {
-    // the crude mode's whole character: nothing before the target is replayed
     const state = State.goToCommandDirect(3, makeState([show("A1"), set(["$x", "=", 7]), say("a")]))
     expect(state.animatableState.text?.textNodes[0].text).toBe("a")
     expect(state.animatableState.sprites["A1"]).toBeUndefined()
@@ -206,36 +201,26 @@ describe("State.goToCommandByReplay", () => {
   })
 
   it("lands on the first stop at or after the target", () => {
-    // a show does not stop, so parking on it would be a state a player could never be in
     const [state] = State.goToCommandByReplay(1, makeState([show("A1"), say("a")]), [])
     expect(state.commandIndex).toBe(2)
     expect(state.animatableState.text?.textNodes[0].text).toBe("a")
   })
 
   it("takes the branch the recorded decision chose", () => {
-    // index 8 is "right1", only reachable through the second option
     const [state] = State.goToCommandByReplay(9, makeState(branchingScript()), [1])
     expect(state.animatableState.text?.textNodes[0].text).toBe("right1")
   })
 
   it("follows jumps rather than walking past them", () => {
-    // the left branch ends in `jump: end`, so replaying it arrives at "fin"
     const [state] = State.goToCommandByReplay(11, makeState(branchingScript()), [0])
     expect(state.animatableState.text?.textNodes[0].text).toBe("fin")
   })
 
-  // The recorded decisions run out before the walk does. Landing here used to hand back the decision
-  // state as if it had arrived - a playhead somewhere that is not the target, with no mark to say
-  // so - so the jump is refused the way a loop is, and the reason tells the editor which wording to
-  // use.
   it("refuses a target past a decision it has no recorded answer for", () => {
     expect(refusalReason(() => State.goToCommandByReplay(9, makeState(branchingScript()), []))).toBe("short")
   })
 
-  // The index gets past the target all the same, which used to read as having arrived: the playhead
-  // came to rest in the branch that was taken, as though the line asked for were there.
   it("refuses a target in the branch the recorded decision did not choose", () => {
-    // index 5 is "left2", and the second option jumps over it
     expect(refusalReason(() => State.goToCommandByReplay(6, makeState(branchingScript()), [1]))).toBe("short")
   })
 
@@ -244,8 +229,6 @@ describe("State.goToCommandByReplay", () => {
     expect(refusalReason(() => State.goToCommandByReplay(3, start, []))).toBe("short")
   })
 
-  // The parse reports such a jump and leaves it in the story, so a walk can still run into it - and it
-  // threw out of the click that asked for the jump.
   describe("on a story that jumps to a label it does not have", () => {
     const refusal = (cmdIndex: number, start: VnPlayerState, decisions: number[] = []): UnreachableCommandError => {
       try {
@@ -308,7 +291,6 @@ describe("State.goToCommandByReplay", () => {
     const start = makeState(branchingScript())
     const [state, path] = State.goToCommandByReplay(9, start, [1])
     expect(State.fromPath(start, path)).toEqual(state)
-    // and it is an ordinary path, so the session stays saveable
     expect(path.toShorthandPath()).toEqual([1, 0])
   })
 
@@ -318,16 +300,12 @@ describe("State.goToCommandByReplay", () => {
     expect(state).toEqual(State.runToStop(start))
   })
 
-  // Every loop below means the target cannot be reached by replaying from here. The walk used to
-  // throw on the first, and on the second spin to the cap and hand back a path of ten thousand
-  // advances as if it had arrived.
   it("refuses a target behind a loop with no stop in it", () => {
     const start = makeState([say("a"), new Label(loc, "L"), new Jump(loc, "L"), say("b")])
     expect(refusalReason(() => State.goToCommandByReplay(4, start, []))).toBe("loop")
   })
 
   it("refuses a target a loop with stops in it never lands on", () => {
-    // ROUGH_EDGES.md's reproduction: two stops, so the index alternates and never repeats
     const start = makeState([new Label(loc, "top"), say("one"), say("two"), new Jump(loc, "top"), say("never")])
     expect(refusalReason(() => State.goToCommandByReplay(5, start, []))).toBe("loop")
   })
@@ -342,8 +320,6 @@ describe("State.goToCommandByReplay", () => {
     expect(refusalReason(() => State.goToCommandByReplay(3, start, []))).toBe("loop")
   })
 
-  // A loop that comes back to the same line with a different count is going somewhere: what repeats
-  // in a loop that goes nowhere is the line AND the variables.
   it("still reaches a target past a loop that counts its way out", () => {
     const [start] = YamlParser.parseStory(
       "story:\n  - set: [$i, =, 0]\n  - label: top\n  - lap\n  - set: [$i, +=, 1]\n" +
@@ -368,8 +344,6 @@ describe("State.goToCommandByReplay", () => {
     expect(player.path).toBe(path)
   })
 
-  // The walk runs on to the end of the story looking for the line, and skip mode would take every
-  // command on the way for one the reader has read.
   it("marks nothing as seen when it refuses", () => {
     const player = new VnPlayer(
       makeState([say("a"), new Jump(loc, "L"), say("skipped"), new Label(loc, "L"), say("b"), say("c")])
@@ -381,9 +355,6 @@ describe("State.goToCommandByReplay", () => {
   })
 })
 
-// A duplicate label used to throw a bare Error and take the whole parse down with it. It reports at
-// the duplicate's own line and keeps the first definition instead - the prerequisite SCRIPT_INCLUDES.md
-// asks for, before anything else leans on state.labels.
 describe("updateLabels", () => {
   const labelAt = (line: number, name: string) => new Label({ startLine: line, endLine: line }, name)
 
@@ -415,7 +386,7 @@ describe("VnPath.replayAsFarAsPossible", () => {
     const player = new VnPlayer(start)
     autorun(player)
     press(player)
-    press(player) // showing "c"
+    press(player)
 
     const [state, path] = player.path.replayAsFarAsPossible(start)
     expect(path.toShorthandPath()).toEqual([2])
@@ -427,9 +398,8 @@ describe("VnPath.replayAsFarAsPossible", () => {
     const player = new VnPlayer(before)
     autorun(player)
     press(player)
-    press(player) // three advances' worth of story consumed
+    press(player)
 
-    // the author deleted the last two lines
     const after = makeState([say("a"), say("b")])
     const [state, path] = player.path.replayAsFarAsPossible(after)
     expect(path.toShorthandPath()).toEqual([1])
@@ -440,11 +410,10 @@ describe("VnPath.replayAsFarAsPossible", () => {
     const before = makeState(branchingScript())
     const player = new VnPlayer(before)
     autorun(player)
-    press(player) // the decision comes up
-    player.makeDecision(1) // the second option
+    press(player)
+    player.makeDecision(1)
     autorun(player)
 
-    // the author cut the decision down to a single option
     const after = makeState(
       branchingScript().map((cmd, i) => (i === 2 ? new Decision(loc, [{ title: "left", jumpLabel: "L1" }]) : cmd))
     )
@@ -464,16 +433,13 @@ describe("VnPath.replayAsFarAsPossible", () => {
     expect(path.containsDirectJump()).toBe(false)
   })
 
-  // A loop is one more way for the story to have changed under the path: the replay keeps what still
-  // walks and stops where it no longer does, rather than throwing at the editor that asked.
   it("cuts the path where the story now walks into a loop", () => {
     const before = makeState([say("a"), say("b"), say("c"), say("d")])
     const player = new VnPlayer(before)
     autorun(player)
     press(player)
-    press(player) // showing "c"
+    press(player)
 
-    // the author turned the third line into a loop with nothing to stop on
     const after = makeState([say("a"), say("b"), new Label(loc, "L"), new Jump(loc, "L")])
     const [state, path] = player.path.replayAsFarAsPossible(after)
     expect(path.toShorthandPath()).toEqual([1])
@@ -485,18 +451,15 @@ describe("VnPath.replayAsFarAsPossible", () => {
     const player = new VnPlayer(before)
     autorun(player)
     press(player)
-    player.makeDecision(1) // the right branch
+    player.makeDecision(1)
     autorun(player)
 
-    // the right branch is now a loop: L2 straight back to L2
     const after = makeState(branchingScript().map((cmd, i) => (i === 8 ? new Jump(loc, "L2") : cmd)))
     const [state, path] = player.path.replayAsFarAsPossible(after)
     expect(path.getDecisions()).toEqual([])
     expect(state.decision).not.toBeNull()
   })
 
-  // Nowhere to land, so it lands nowhere: the render that follows walks into the loop and the stage
-  // shows its Story error, which is the truth about this story.
   it("keeps nothing, and runs nothing, when the story now loops before its first stop", () => {
     const before = makeState([say("a"), say("b")])
     const player = new VnPlayer(before)
@@ -510,13 +473,11 @@ describe("VnPath.replayAsFarAsPossible", () => {
     expect(() => player.reloadStory(after)).not.toThrow()
   })
 
-  // A renamed label is an ordinary edit, and the jump still naming the old one is one more step that no
-  // longer applies.
   it("cuts the path where the story now jumps to a label that is gone", () => {
     const player = new VnPlayer(makeState([say("a"), say("b"), say("c")]))
     autorun(player)
     press(player)
-    press(player) // showing "c"
+    press(player)
 
     const after = makeState([say("a"), say("b"), new Jump(loc, "gone"), say("c")])
     const [state, path] = player.path.replayAsFarAsPossible(after)
@@ -575,8 +536,6 @@ describe("State.advanceUntilStop", () => {
   })
 
   it("throws EndlessLoopError on a command loop that never stops", () => {
-    // Also proves core no longer depends on the browser alert() global (this would be a
-    // ReferenceError in the node test environment otherwise).
     const state = makeState([new Label(loc, "loop"), new Jump(loc, "loop")])
     expect(() => State.advanceUntilStop(state)).toThrow(EndlessLoopError)
   })
@@ -587,10 +546,8 @@ describe("State.advanceUntilStop", () => {
   })
 })
 
-// What the editor marks when the stage shows its Story error: the jump that sends the story round.
 describe("State.loopJump", () => {
   it("finds the jump that closes a loop with no stop in it", () => {
-    // stuck somewhere inside the loop, as the render loop is when its guard fires
     const start = makeState([say("a"), new Label(loc, "L"), set(["$x", "=", 1]), new Jump(loc, "L"), say("b")])
     expect(State.loopJump(State.advance(State.runToStop(start)))).toBe(3)
   })
@@ -627,7 +584,7 @@ describe("State.fromShorthandPath", () => {
     const player = new VnPlayer(makeState([say("s1"), say("s2"), say("s3"), say("s4")]))
     autorun(player)
     press(player)
-    press(player) // showing s3
+    press(player)
 
     const replayed = loadShorthand(player.startingState, player.path.toShorthandPath())
     expect(replayed.commandIndex).toBe(player.state.commandIndex)
@@ -638,11 +595,11 @@ describe("State.fromShorthandPath", () => {
   it("restores a live state saved after a decision and a jump", () => {
     const player = new VnPlayer(makeState(branchingScript()))
     autorun(player)
-    press(player) // "two" + decision
+    press(player)
     player.makeDecision(0)
-    autorun(player) // "left1"
-    press(player) // "left2"
-    press(player) // "fin", via the jump
+    autorun(player)
+    press(player)
+    press(player)
 
     const replayed = loadShorthand(player.startingState, player.path.toShorthandPath())
     expect(player.path.toShorthandPath()).toEqual([0, 2])
@@ -655,7 +612,7 @@ describe("State.fromShorthandPath", () => {
     autorun(player)
     press(player)
     player.makeDecision(1)
-    autorun(player) // "right1"
+    autorun(player)
 
     const replayed = loadShorthand(player.startingState, player.path.toShorthandPath())
     expect(player.path.toShorthandPath()).toEqual([1, 0])
@@ -666,7 +623,7 @@ describe("State.fromShorthandPath", () => {
   it("restores a pending decision when the save ends on one", () => {
     const player = new VnPlayer(makeState(branchingScript()))
     autorun(player)
-    press(player) // at the decision prompt
+    press(player)
 
     const replayed = loadShorthand(player.startingState, player.path.toShorthandPath())
     expect(replayed.commandIndex).toBe(player.state.commandIndex)
@@ -687,31 +644,26 @@ describe("State.fromShorthandPath", () => {
   })
 })
 
-// Replay invariant: a path means "what the user did" - Advance(n) is n presses made from a stop,
-// and the automatic runs (initial, post-decision, post-goto) are never part of the path. Replay
-// performs those runs without consuming recorded advances, so replayed paths match live ones.
 describe("path replay matches live play", () => {
   it("undo goes back exactly one stop", () => {
     const player = new VnPlayer(makeState([say("s1"), say("s2"), say("s3"), say("s4")]))
     autorun(player)
     press(player)
-    press(player) // showing s3
+    press(player)
     player.undo()
-    expect(player.state.commandIndex).toBe(2) // showing s2
+    expect(player.state.commandIndex).toBe(2)
   })
 
   it("records nothing for an advance made at the end of the story", () => {
     const player = new VnPlayer(makeState([say("s1"), say("s2")]))
     autorun(player)
-    press(player) // showing s2, which is the last command
+    press(player)
     const atEnd = player.path.toShorthandPath()
 
     press(player)
     press(player)
     press(player)
 
-    // `advance` hands back a fresh snapshot even here, so identity would have called each of these
-    // a step. A recorded step the story cannot walk is one the next replay throws on.
     expect(player.state.commandIndex).toBe(2)
     expect(player.path.toShorthandPath()).toEqual(atEnd)
   })
@@ -723,14 +675,10 @@ describe("path replay matches live play", () => {
     press(player)
     press(player)
 
-    // The crash this covers: the extra presses used to be recorded, undo popped only one of them,
-    // and replaying the rest walked off the end of the story.
     player.undo()
-    expect(player.state.commandIndex).toBe(1) // showing s1
+    expect(player.state.commandIndex).toBe(1)
   })
 
-  // Skip mode and the scroll wheel both take one advanceUntilStop from the line, which runs the
-  // jump, the label and the set and parks on the line again - at the index it left.
   const loopingScript = (): Command[] => [
     set(["$lap", "=", 0]),
     say("before"),
@@ -743,7 +691,7 @@ describe("path replay matches live play", () => {
   it("records a skip around a loop, though it ends at the index it left", () => {
     const player = new VnPlayer(makeState(loopingScript()))
     autorun(player)
-    press(player) // "a line", first lap
+    press(player)
     const firstLap = player.state.commandIndex
 
     player.advanceUntilStop()
@@ -758,9 +706,8 @@ describe("path replay matches live play", () => {
     autorun(player)
     press(player)
     player.advanceUntilStop()
-    player.advanceUntilStop() // third lap
+    player.advanceUntilStop()
 
-    // replaying what is left has to walk the loop too, so this is the replay's half as well
     player.undo()
     expect(player.state.variables).toEqual({ lap: 2 })
     expect(player.state.animatableState.text?.textNodes[0].text).toBe("a line")
@@ -770,10 +717,8 @@ describe("path replay matches live play", () => {
     const player = new VnPlayer(makeState([say("s1"), say("s2"), say("s3")]))
     autorun(player)
     press(player)
-    press(player) // every command seen, and the story is over
+    press(player)
 
-    // The script was edited down to one line under it. reloadStory carries the marks over, so the
-    // set still holds indices this story does not have.
     player.reloadStory(makeState([say("s1")]))
     expect(player.state.commandIndex).toBe(1)
     expect(player.state.seenCommands.contains(1)).toBe(true)
@@ -806,7 +751,7 @@ describe("path replay matches live play", () => {
     press(player)
     player.makeDecision(0)
     autorun(player)
-    press(player) // "left2"
+    press(player)
     const cmdIndexAtSave = player.state.commandIndex
     const shorthandAtSave = player.path.toShorthandPath()
 
@@ -827,19 +772,19 @@ describe("path replay matches live play", () => {
     player.makeDecision(0)
     autorun(player)
     press(player)
-    press(player) // "fin"
+    press(player)
     expect(player.state.commandIndex).toBe(11)
 
     player.undo()
-    expect(player.state.commandIndex).toBe(6) // "left2"
+    expect(player.state.commandIndex).toBe(6)
     player.undo()
-    expect(player.state.commandIndex).toBe(5) // "left1"
+    expect(player.state.commandIndex).toBe(5)
     player.undo()
-    expect(player.state.commandIndex).toBe(3) // the decision prompt again
+    expect(player.state.commandIndex).toBe(3)
     expect(player.state.decision).not.toBeNull()
     player.undo()
-    expect(player.state.commandIndex).toBe(1) // "one"
-    player.undo() // undoing past the beginning stays at the first stop
+    expect(player.state.commandIndex).toBe(1)
+    player.undo()
     expect(player.state.commandIndex).toBe(1)
   })
 
@@ -858,11 +803,11 @@ describe("path replay matches live play", () => {
       say("done"),
     ]
     const player = new VnPlayer(makeState(script))
-    autorun(player) // the decision comes up with no advances recorded
+    autorun(player)
     expect(player.state.decision).not.toBeNull()
     player.makeDecision(1)
-    autorun(player) // "b1"
-    press(player) // "done"
+    autorun(player)
+    press(player)
     expect(player.path.toShorthandPath()).toEqual([1, 1])
 
     const replayed = loadShorthand(player.startingState, player.path.toShorthandPath())
@@ -876,9 +821,9 @@ describe("path replay matches live play", () => {
     const player = new VnPlayer(makeState([say("s1"), say("s2"), say("s3"), say("s4")]))
     autorun(player)
     player.goToCommandByReplay(3)
-    autorun(player) // showing s3
+    autorun(player)
     expect(player.path.toShorthandPath()).toEqual([2])
-    press(player) // showing s4
+    press(player)
     player.undo()
     expect(player.state.commandIndex).toBe(3)
     expect(player.state.animatableState.text?.textNodes[0].text).toBe("s3")
@@ -887,8 +832,8 @@ describe("path replay matches live play", () => {
   it("records a direct goto, so undo pops the jump and puts you back where you were", () => {
     const player = new VnPlayer(makeState([say("s1"), say("s2"), say("s3"), say("s4")]))
     autorun(player)
-    press(player) // showing s2
-    player.goToCommandDirect(4) // teleport to s4, which no sequence of advances reaches from here
+    press(player)
+    player.goToCommandDirect(4)
     expect(player.state.animatableState.text?.textNodes[0].text).toBe("s4")
     expect(player.path.containsDirectJump()).toBe(true)
 
@@ -899,19 +844,15 @@ describe("path replay matches live play", () => {
 
   it("does not reuse decisions made after a direct goto when replaying to a command", () => {
     const player = new VnPlayer(makeState(branchingScript()))
-    autorun(player) // showing "one"
-    player.goToCommandDirect(2) // teleport past it, to "two"
-    press(player) // the decision comes up
-    player.makeDecision(0) // a choice made somewhere a replay from the top will never go
+    autorun(player)
+    player.goToCommandDirect(2)
+    press(player)
+    player.makeDecision(0)
     autorun(player)
 
     expect(player.path.getDecisions()).toEqual([0])
     expect(player.path.getReplayableDecisions()).toEqual([])
 
-    // "left2" at index 5, only reachable through that choice. The replay does not borrow the answer
-    // and send itself down a branch nobody picked, and it does not stop at the decision either -
-    // that is a playhead somewhere that is not the target, silently. The decisions run out before
-    // the target does, so the jump is refused and the player stays where it was.
     const before = player.state
     expect(refusalReason(() => player.goToCommandByReplay(6))).toBe("short")
     expect(player.state).toBe(before)
@@ -921,8 +862,8 @@ describe("path replay matches live play", () => {
     const start = makeState([say("s1"), say("s2"), say("s3"), say("s4")])
     const player = new VnPlayer(start)
     autorun(player)
-    player.goToCommandDirect(3) // showing s3
-    press(player) // showing s4
+    player.goToCommandDirect(3)
+    press(player)
 
     expect(State.fromPath(start, player.path)).toEqual(player.state)
   })
@@ -933,7 +874,6 @@ describe("path replay matches live play", () => {
   })
 
   it("refuses a saved path whose advances run past the end of the story", () => {
-    // saved on s4 of four lines, which the author has since cut to two
     const start = makeState([say("s1"), say("s2")])
     expect(() => State.fromShorthandPath(start, [], 3)).toThrow(/past the end of the story/)
   })
@@ -949,8 +889,6 @@ describe("path replay matches live play", () => {
     player.reloadStory(makeState([say("s1"), say("s2")]))
     const [state, path] = [player.state, player.path]
 
-    // Loading this used to succeed, parked on s2 with three advances in hand, and the undo after it
-    // threw - the two it could not replay were still in the path.
     expect(() => player.loadFromSlot(0)).toThrow(/past the end of the story/)
     expect(player.state).toBe(state)
     expect(player.path).toBe(path)
@@ -961,8 +899,6 @@ describe("path replay matches live play", () => {
     expect(() => State.fromShorthandPath(start, [5], 0)).toThrow(/Invalid decision id/)
   })
 
-  // One type for every way a save can fail to fit, so the Load menu catches exactly these and lets
-  // anything else through as the bug it is.
   it("refuses every save that does not fit with an IncompatibleSaveError", () => {
     expect(() => State.fromShorthandPath(makeState([say("s1"), say("s2")]), [], 3)).toThrow(IncompatibleSaveError)
     expect(() => State.fromShorthandPath(makeState([say("s1"), say("s2")]), [0], 0)).toThrow(IncompatibleSaveError)
@@ -975,13 +911,11 @@ describe("path replay matches live play", () => {
   })
 
   it("refuses a save whose replay now runs into a loop, rather than throwing the loop", () => {
-    // saved two lines in; the author has since put a loop where the second line was
     const start = makeState([say("s1"), new Label(loc, "loop"), new Jump(loc, "loop")])
     expect(() => State.fromShorthandPath(start, [], 1)).toThrow(IncompatibleSaveError)
   })
 
   it("refuses a save waiting on a decision a looping story never offers", () => {
-    // every advance reaches a stop, but the decision the save answers is gone
     const start = makeState([say("s1"), new Label(loc, "top"), say("again"), new Jump(loc, "top")])
     expect(() => State.fromShorthandPath(start, [0], 0)).toThrow(IncompatibleSaveError)
   })
@@ -993,10 +927,7 @@ describe("path replay matches live play", () => {
   })
 })
 
-// The Load menu asks before the click, so a save that will not load is drawn inert rather than
-// discovered by tapping it.
 describe("VnPlayer.canLoadFromSlot", () => {
-  // Saved on s4 of four lines, then given back to a player whose story has changed under it.
   const savedOnS4 = (): VnPlayer => {
     const player = new VnPlayer(makeState([say("s1"), say("s2"), say("s3"), say("s4")]))
     autorun(player)
@@ -1037,19 +968,14 @@ describe("VnPlayer.canLoadFromSlot", () => {
     expect(player.canLoadFromSlot(0)).toBe(false)
   })
 
-  // The parse reports such a jump and leaves it in the story, so a label renamed since the save was
-  // made is met when the replay reaches it. It used to throw a plain Error, which the Load menu let
-  // through - and then neither menu would open at all.
   it("answers no for a save that jumps to a label the story no longer has", () => {
     const player = new VnPlayer(
       makeState([say("a"), new Jump(loc, "x"), say("skipped"), new Label(loc, "x"), say("b")])
     )
     autorun(player)
-    press(player) // over the jump, to "b"
+    press(player)
     player.saveToSlot(0)
 
-    // a fresh player, since the editor's own replay meets the same jump - ROUGH_EDGES.md's
-    // missing-label entry, and not this check's to fix
     const renamed = new VnPlayer(
       makeState([say("a"), new Jump(loc, "x"), say("skipped"), new Label(loc, "y"), say("b")])
     )
@@ -1061,17 +987,14 @@ describe("VnPlayer.canLoadFromSlot", () => {
     expect(savedOnS4().canLoadFromSlot(1)).toBe(false)
   })
 
-  // `advance` marks every command it applies as seen, and skip mode trusts those marks - so a check
-  // that replayed on the player's own set would let skip run through a route nobody has read.
   it("leaves the commands the player has seen exactly as they were", () => {
     const player = new VnPlayer(makeState(branchingScript()))
     autorun(player)
     press(player)
-    player.makeDecision(1) // the right branch
+    player.makeDecision(1)
     autorun(player)
     player.saveToSlot(0)
 
-    // back to the decision, and down the left branch instead, which the save never took
     player.loadState(player.startingState)
     autorun(player)
     press(player)
@@ -1090,9 +1013,6 @@ describe("VnPlayer.canLoadFromSlot", () => {
   })
 })
 
-// Identity is seeded rather than threaded to whoever writes a save. Inert - nothing reads it while a
-// story runs - but it has to survive every state a command returns, or the save key drifts away from
-// the project halfway through a playthrough. ADR 0001's 2026-08-29 amendment.
 describe("seeded identity", () => {
   const manifest = { ...TEST_MANIFEST, id: "a-project", title: "A Project" }
 

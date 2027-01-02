@@ -27,8 +27,6 @@ class SetBackground extends Command {
     }
   }
 
-  // A leading `#` is a colour rather than an id, which is why the test lives in core/state.ts
-  // beside the renderer's own use of it.
   public references(): Reference[] {
     if (isBackgroundColor(this.cmd.image)) return []
     return [{ kind: "background", id: this.cmd.image }]

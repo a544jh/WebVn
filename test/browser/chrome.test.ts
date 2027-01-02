@@ -2,12 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { confirmDialog, dialogField, openDialog } from "../../src/chrome/dialog"
 import { icon } from "../../src/chrome/icons"
 
-// The authoring chrome's own vocabulary: the face it renders in, the status colours it means things
-// by, and the icon helper. Deliberately imported *without* src/editor/editor.ts, because that is the
-// property the split buys - the picker draws all three before any VnEditor is constructed, and
-// before the tokens moved they resolved only because editor.css happened to be in the bundle.
+// Deliberately without src/editor/editor.ts: the picker draws all of this before any editor exists.
 import "../../src/chrome/chrome.css"
-// The stage's theme, so the two faces can be told apart in one document the way the app has them.
 import "../../src/domRenderer/defaultTheme.css"
 
 const token = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -53,7 +49,6 @@ describe("the icon helper", () => {
     expect(first).not.toBe(second)
     first.remove()
     expect(second.isConnected).toBe(false)
-    // Independent all the way down: a clone shares no child with the template it came from.
     expect(first.firstElementChild).not.toBe(second.firstElementChild)
   })
 
@@ -72,9 +67,6 @@ describe("the icon helper", () => {
   })
 })
 
-// The confirm-and-prompt surface, exercised on its own rather than through either of its two hosts.
-// It is `<dialog>` and `showModal()`, so the platform supplies the backdrop, the top layer and the
-// focus trap - what is worth testing here is the part this file wrote.
 describe("the dialog surface", () => {
   const dialogEl = (): HTMLDialogElement => document.querySelector("dialog.vn-dialog") as HTMLDialogElement
 
@@ -87,9 +79,7 @@ describe("the dialog surface", () => {
   })
 
   it("resolves false however it is closed", async () => {
-    // Cancel and Escape are one code path: both end in a `close` event, which is where this is
-    // taken down. Escape itself is the user agent's and cannot be raised from script, so the close
-    // is issued directly - which is exactly what the platform does when Escape is pressed.
+    // Escape cannot be raised from script. It and Cancel both end in this same `close` event.
     const answered = confirmDialog("Delete it?", [], "Delete")
     dialogEl().close()
 
@@ -114,8 +104,6 @@ describe("the dialog surface", () => {
   })
 
   it("puts a field's problem on the field, and takes it back off", () => {
-    // The argument against window.prompt, stated as a method: a message about an id has nowhere
-    // useful to go if it is not beside the id.
     const field = dialogField("Id", "Names its folder.")
     const note = field.row.querySelector(".vn-dialog-hint") as HTMLElement
     expect(note.textContent).toBe("Names its folder.")
@@ -125,8 +113,6 @@ describe("the dialog surface", () => {
     expect(note.classList.contains("vn-dialog-hint-problem")).toBe(true)
     expect(field.input.classList.contains("vn-dialog-input-problem")).toBe(true)
 
-    // A field says either what it is for or what is wrong with it, never both - so clearing the
-    // problem gives the hint back rather than leaving an empty line where it was.
     field.setProblem(null)
     expect(note.textContent).toBe("Names its folder.")
     expect(field.input.classList.contains("vn-dialog-input-problem")).toBe(false)

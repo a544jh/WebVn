@@ -16,12 +16,6 @@ import { clearOpfsStore, storeRoot } from "../helpers/opfs"
 import { manifestNaming } from "../helpers/testManifest"
 import { releaseStoredEditorLock, startEditorFromStore, typeScript, waitFor } from "../helpers/vnHarness"
 
-// Export against real OPFS and real zip.js, and the round trip through import that is the whole point
-// of the format. The README's text, the store-mode list and the filename are settled in
-// `test/unit/archive.test.ts`; what is here is what only a real tree and a live storer can show.
-
-// A scratch directory no other suite uses, and project directories named after the suite - locks are
-// origin-wide, whatever root the store is pointed at. See test/helpers/opfs.ts.
 const SCRATCH = "test-scratch-export-project"
 const EXPORTED = "export-subject"
 const BROKEN = "export-unparseable"
@@ -41,8 +35,6 @@ const held = async (blob: Blob): Promise<Record<string, string>> => {
   return contents
 }
 
-// What an export produced, or a failure naming why - so a test that means to succeed says so in one
-// line rather than narrowing a union in three.
 const archiveOf = async (directory: string): Promise<Record<string, string>> => {
   const result = await exportProject(directory)
   if (result.kind === "refused") throw new Error(`expected an archive: ${result.problem}`)
@@ -97,8 +89,6 @@ describe("exporting a project", () => {
   })
 
   it("gives way to the generated README when the project keeps one of its own at the root", async () => {
-    // Not a preference: `ZipWriter.add` throws on a duplicate name, so without this an author who put
-    // a readme beside their manifest could not export at all.
     await makeProject(EXPORTED)
     await writeProjectFile(EXPORTED, "README.txt", "the author's own")
     await writeProjectFile(EXPORTED, "assets/README.txt", "this one is inside the project")
@@ -116,7 +106,6 @@ describe("exporting a project", () => {
     const result = await exportProject(BROKEN)
 
     expect(result).toMatchObject({ kind: "refused", problem: "its manifest.yaml does not parse" })
-    // The parser's own words, and only them: the surface already says it was not exported.
     if (result.kind !== "refused") throw new Error("expected a refusal")
     expect(result.advice).toMatch(/^Line \d+: /)
   })
@@ -153,9 +142,6 @@ describe("the round trip", () => {
 })
 
 describe("exporting the project that is open", () => {
-  // The one thing only a live storer can demonstrate. The debounce is 2000ms, so an export taken
-  // straight after typing ships an archive missing the author's last sentence unless the caller
-  // flushes first - which is the worst possible bug in a backup feature.
   it("holds what the author has typed, once the storer has been flushed", async () => {
     await makeProject(EXPORTED)
     const started = await startEditorFromStore(EXPORTED)
@@ -247,12 +233,9 @@ describe("the picker's export control", () => {
 
     expect(exportButton(BROKEN).disabled).toBe(true)
     expect(document.querySelector(".vn-picker-unparsed")?.textContent).toContain("cannot be exported until it does")
-    // No export fact on that row: it says nothing about a thing it cannot do.
     expect(metaLine()).not.toContain("exported")
   })
 
-  // Waited for rather than slept past: building a zip and walking a tree takes as long as it takes,
-  // and the whole browser project runs its files in parallel.
   const pressExport = async (directory: string): Promise<void> => {
     exportButton(directory).click()
     await waitFor("the export to report", () => document.querySelector(".vn-picker-result") !== null)

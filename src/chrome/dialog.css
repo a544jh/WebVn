@@ -1,16 +1,6 @@
-/* The confirm-and-prompt surface. `<dialog>` gives the backdrop, the top layer and the focus trap;
-   this is only what it looks like.
-
-   The colour vocabulary is the chrome's and it means the same thing here: red is a write that
-   failed or a document that did not parse, and a destructive action is the one case where red is
-   what the author is about to cause rather than what already went wrong. */
-
 .vn-dialog {
   width: 420px;
   max-width: calc(100% - 2rem);
-  /* Near the top rather than centred, which is where the drawings put it: a dialog that grows a
-     field does not then walk up the page. `auto` below keeps it from being pinned to the bottom on
-     a short viewport. */
   margin: 140px auto auto;
   padding: 18px;
   display: flex;
@@ -38,23 +28,17 @@
   line-height: 1.45;
 }
 
-/* The gap between fields is the dialog's own, so a field is a stack of three lines and nothing
-   more. */
 .vn-dialog-field {
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
 
-/* **`hidden` has to be said here**, because the rule above is author-origin and the UA's
-   `[hidden] { display: none }` is not - so `display: flex` wins and a field a caller hid stayed on
-   screen. The Add asset dialog hides Actor and Actor name until the kind is Sprite, and without this
-   both were always up. */
+/* Needed because the display: flex above beats the browser's own [hidden] rule. */
 .vn-dialog-field[hidden] {
   display: none;
 }
 
-/* Above the field, small and muted: it names the box rather than shouting at it. */
 .vn-dialog-label {
   font-size: 12px;
   color: #555;
@@ -70,37 +54,25 @@
   background: #fff;
 }
 
-/* A field with only one answer, which is Add asset's Kind for a sound: shown so the dialog keeps its
-   layout and still says what the file is being added as. Muted rather than the browser's own disabled
-   look, which reads as a control that is off - this is a fact about the file. `opacity` because
-   Chromium dims a disabled select to 0.7 on top of any colour. Drawn as AddAssetAudio on the canvas. */
 .vn-dialog-input:disabled {
   background: #f5f5f5;
   color: #555;
   opacity: 1;
 }
 
-/* An id is an identifier rather than a name, so it wears the face the script does - the same rule
-   the picker's rows follow for a directory name. */
 .vn-dialog-input-mono {
   font-family: var(--vn-editor-font-mono);
   font-size: 13px;
 }
 
-/* An identifier inside a sentence - an id, a filename, the line a script would write. The same face
-   the field above gives what was typed into it, and the same rule `.vn-picker-identifier` states for
-   a row: the chrome says which of the two kinds of word it is showing. */
 .vn-dialog-identifier {
   font-family: var(--vn-editor-font-mono);
 }
 
-/* The field is marked as well as the message written, so which field is wrong is visible before the
-   sentence is read. */
 .vn-dialog-input-problem {
   border-color: var(--vn-editor-status-error);
 }
 
-/* Beneath the field it belongs to, which is the whole reason this is not window.prompt. */
 .vn-dialog-hint {
   font-size: 12px;
   color: #555;
@@ -111,8 +83,6 @@
   color: var(--vn-editor-status-error);
 }
 
-/* Cancel first, then Confirm, in the DOM and on screen alike: Cancel is what Enter and the first tab
-   reach, and Confirm is where the eye ends up. */
 .vn-dialog-buttons {
   display: flex;
   justify-content: flex-end;
@@ -138,16 +108,11 @@
   font-weight: 600;
 }
 
-/* Red on the word and the edge, not a red slab. This chrome spends colour on meaning rather than on
-   emphasis, and a filled button would be the loudest thing in the app for an action the author has
-   already been told about in the body. */
 .vn-dialog-destructive {
   border-color: var(--vn-editor-status-error);
   color: var(--vn-editor-status-error);
 }
 
-/* Paths, one per line: the files a publish was refused for. In the face an identifier wears, and
-   slightly smaller than the sentences around it, as the design canvas draws it. */
 .vn-dialog-list {
   margin: 0;
   padding-left: 18px;
@@ -156,7 +121,6 @@
   line-height: 1.6;
 }
 
-/* A form is a stack of fields at the dialog's own rhythm. */
 .vn-dialog-form {
   display: flex;
   flex-direction: column;

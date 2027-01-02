@@ -3,10 +3,6 @@ import { seedState } from "../../src/core/manifest"
 import { declarationOf, nothingUndeclared, undeclaredFiles } from "../../src/editor/undeclaredFiles"
 import { TEST_MANIFEST } from "../helpers/testManifest"
 
-// Which files under `assets/` no declaration points at, and which group of the asset panel each one
-// is drawn in. Every bullet under "Where the rows go" in `.scratch/asset-panel/issues/06` is a case
-// here, because this is the one place those rules are written down as code.
-
 const seeded = (declarations: Partial<typeof TEST_MANIFEST>) => seedState({ ...TEST_MANIFEST, ...declarations })
 
 describe("undeclaredFiles", () => {
@@ -20,7 +16,6 @@ describe("undeclaredFiles", () => {
     expect(nothingUndeclared(undeclaredFiles(listing, state))).toBe(true)
   })
 
-  // The project describing itself, and where the storer writes - which is where a `.crswap` turns up.
   it("lists nothing outside assets/", () => {
     const listing = ["manifest.yaml", "script.yaml", "script.yaml.crswap", "notes.txt", "drafts/x.png"]
     expect(nothingUndeclared(undeclaredFiles(listing, seeded({})))).toBe(true)
@@ -40,7 +35,6 @@ describe("undeclaredFiles", () => {
     ])
   })
 
-  // A `file:` may carry a slash, so a nested file is still one a declaration could name.
   it("keeps a nested path in its folder's group, named from below the folder", () => {
     const { backgrounds, other } = undeclaredFiles(["assets/backgrounds/old/cliffs.png"], seeded({}))
     expect(other).toEqual([])
@@ -70,23 +64,17 @@ describe("undeclaredFiles", () => {
     ])
   })
 
-  // Whether the panel draws that folder as a declared actor or a "not declared" one is
-  // `declaresActor`'s, in declarations.ts; this only groups.
   it("groups a folder whose actor nobody declared, and keeps its files declarable", () => {
     const { sprites } = undeclaredFiles(["assets/sprites/Ghost/idle.png"], seeded({}))
     expect(sprites.map((folder) => folder.actor)).toEqual(["Ghost"])
-    // Declare declares the actor too.
     expect(sprites[0].files[0].declares).toEqual({ kind: "sprite", actor: "Ghost", file: "idle.png" })
   })
 
-  // The two lowercase names the casing rule allows.
   it("keeps a sprite under the engine's own actors declarable", () => {
     const { sprites } = undeclaredFiles(["assets/sprites/narrator/n.png"], seeded({}))
     expect(sprites[0].files[0].declares).toEqual({ kind: "sprite", actor: "narrator", file: "n.png" })
   })
 
-  // The casing rule: a lowercase actor is one no `Name: "text"` line can speak as, so no declaration
-  // could ever point into its folder.
   it("draws a folder no actor could be called, and offers no Declare in it", () => {
     const { sprites } = undeclaredFiles(["assets/sprites/ghost/idle.png"], seeded({}))
     expect(sprites).toEqual([
@@ -102,8 +90,6 @@ describe("undeclaredFiles", () => {
     ])
   })
 
-  // A listing is a Set off a directory walk, which has no order the standard promises - and Chromium's
-  // is descending by name.
   it("sorts files by path and actor folders by name, whatever order the listing came in", () => {
     const files = undeclaredFiles(
       [
@@ -120,8 +106,6 @@ describe("undeclaredFiles", () => {
     expect(files.sprites[0].files.map((file) => file.name)).toEqual(["a.png", "z.png"])
   })
 
-  // The commonest way in: `file:` edited by hand. The declaration is missing its file - that is the
-  // loader's to report - and the file it used to name is undeclared.
   it("lists the file a declaration used to name once the declaration names another", () => {
     const state = seeded({ backgrounds: { storm: "storm-night.png" } })
     const { backgrounds } = undeclaredFiles(["assets/backgrounds/storm.png"], state)

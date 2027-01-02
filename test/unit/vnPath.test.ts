@@ -39,7 +39,6 @@ describe("VnPath", () => {
     })
 
     it("crosses action boundaries", () => {
-      // 2 advances, a decision, 3 advances; undoing 4 steps eats the trailing run and the decision
       const path = VnPath.emptyPath().advance().advance().makeDecision(1).advance().advance().advance()
       const undone = path.undo(4)
       expect(undone.getActions()).toHaveLength(1)

@@ -36,8 +36,7 @@ export class ReactRenderer implements Renderer {
     )
   }
 
-  // Enough to satisfy the Renderer interface. This renderer is an unfinished experiment that no
-  // entry point mounts, and it has no auto-advance loop to walk a story to its first stop with.
+  // An unfinished experiment that nothing mounts; this only satisfies the Renderer interface.
   public loadStory(state: VnPlayerState, animate: boolean): void {
     this.player.loadState(state)
     this.render(animate)
@@ -50,11 +49,8 @@ export class ReactRenderer implements Renderer {
 
   private handleScrollWheelEvent = (e: React.WheelEvent) => {
     e.preventDefault()
-    // TODO: proper backlog rollback
-    // down
     if (e.deltaY > 0) {
       this.player.goToCommandDirect(this.player.state.commandIndex + 1)
-      // up
     } else if (e.deltaY < 0) {
       this.player.goToCommandDirect(this.player.state.commandIndex - 1)
     }

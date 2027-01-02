@@ -18,14 +18,7 @@ export class SpriteRenderer {
     this.sceneHeight = this.root.clientHeight
   }
 
-  // The sprites on screen, rebuilt from the assets as they now are - `BackgroundRenderer.repaint`'s
-  // half of the same job, and for the same caller. An element's `src` is an object URL minted when
-  // its bytes were loaded, so a sprite whose file was replaced goes on showing the old one until the
-  // element itself is remade; `render` only remakes one whose *path* changed, and a replace changes
-  // no path.
-  //
-  // A sprite that cannot be built is logged and left as it is, one at a time: a replace of one file
-  // should not take the rest of the scene down with it.
+  // BackgroundRenderer.repaint for sprites: an element keeps showing its old object URL until it is remade.
   public repaint(sprites: Record<string, SpriteInstance>, actors: Record<string, Actor>): void {
     for (const id in sprites) {
       const spriteElem = this.getSpriteElem(id)
@@ -40,8 +33,6 @@ export class SpriteRenderer {
     }
   }
 
-  // `actors` is what a sprite's declared name resolves through: the instance says "A1, happy" and
-  // the actor's declaration says which file that is.
   public async render(
     sprites: Record<string, SpriteInstance>,
     actors: Record<string, Actor>,
@@ -55,15 +46,14 @@ export class SpriteRenderer {
         const prevSprite = this.renderer.getCommittedState()?.animatableState.sprites[id]
 
         if (!animate) {
-          // skip to end state, even if the state didn't change: an animation from a
-          // previous render may still be in flight, and its transitionend listeners
-          // must not stay armed on the element
+          // Even if the state didn't change: an animation from a previous render may still be in flight, and its
+          // transitionend listeners must not stay armed.
           if (prevSprite !== undefined && this.resolve(actors, prevSprite) !== this.resolve(actors, sprites[id])) {
             const newElem = this.createSpriteElem(id, sprites[id], actors)
             this.setPosition(newElem, sprites[id])
             spriteElem.replaceWith(newElem)
           } else {
-            // cancel transitions and drop listeners
+            // Cloning cancels transitions and drops listeners.
             const clone = spriteElem.cloneNode() as HTMLImageElement
             clone.style.transitionDuration = ""
             clone.style.opacity = ""
@@ -74,7 +64,6 @@ export class SpriteRenderer {
         }
 
         if (prevSprite !== undefined && sprites[id] !== prevSprite) {
-          // handle position change
           if (
             prevSprite.x !== sprites[id].x ||
             prevSprite.y !== sprites[id].y ||
@@ -86,12 +75,9 @@ export class SpriteRenderer {
             this.setPosition(spriteElem, sprites[id])
           }
           if (this.resolve(actors, prevSprite) !== this.resolve(actors, sprites[id])) {
-            // handle sprite image change
-
             const newElem = this.createSpriteElem(id, sprites[id], actors)
 
-            // fade out current
-            delete spriteElem.dataset.vnSpriteId // the removal loop below cleans the elem up if we skip animation
+            delete spriteElem.dataset.vnSpriteId // so the removal loop below takes it
 
             spriteElem.addEventListener("transitionend", () => {
               spriteElem.remove()
@@ -99,7 +85,6 @@ export class SpriteRenderer {
             spriteElem.style.opacity = "0"
             spriteElem.style.transitionDuration = this.TRANSITION_DURATION
 
-            // fade in new ...
             this.addTransitionEndPromise(animPromises, newElem)
             newElem.style.opacity = "0"
             newElem.style.transitionDuration = this.TRANSITION_DURATION
@@ -115,7 +100,6 @@ export class SpriteRenderer {
         continue
       }
 
-      // add new sprite
       const newSprite = sprites[id]
       const newElem = this.createSpriteElem(id, newSprite, actors)
       this.setPosition(newElem, newSprite)
@@ -123,7 +107,6 @@ export class SpriteRenderer {
       this.root.appendChild(newElem)
 
       if (animate) {
-        // fade in
         this.addTransitionEndPromise(animPromises, newElem)
         newElem.style.opacity = "0"
         newElem.style.transitionDuration = this.TRANSITION_DURATION
@@ -132,7 +115,6 @@ export class SpriteRenderer {
       }
     }
 
-    // remove from DOM
     const elems = [...this.root.children]
     for (const elem of elems as HTMLImageElement[]) {
       const id = elem.dataset.vnSpriteId
@@ -143,8 +125,7 @@ export class SpriteRenderer {
           const [promise, resolve] = createResolvablePromise()
           animPromises.push(promise)
 
-          // bug (solved) ... promise needs to be resolved AFTER elem is removed from dom
-          // otherwise next render won't resolve, because elem is still in dom ....
+          // Resolve only after the element has left the DOM, or the next render still finds it there.
           delete elem.dataset.vnSpriteId
           elem.style.transitionDuration = this.TRANSITION_DURATION
           elem.style.opacity = "0"
@@ -156,28 +137,17 @@ export class SpriteRenderer {
       }
     }
 
-    // TODO return when all animtions finished .....
     return Promise.all(animPromises)
   }
 
   private createSpriteElem(id: string, sprite: SpriteInstance, actors: Record<string, Actor>): HTMLImageElement {
     const elem = this.assetLoader.getAsset(this.resolve(actors, sprite))
-    if (!elem) throw new Error("Can't render unloaded sprite") // maybe we want to have a type that guarantees that the asset is available..
+    if (!elem) throw new Error("Can't render unloaded sprite")
     elem.dataset.vnSpriteId = id
     return elem
   }
 
-  // Which file an instance shows. A declared sprite name is checkable against the manifest, unlike
-  // an instance id, so an unknown one is the manifest and the script disagreeing rather than an
-  // author's typo going unnoticed.
-  //
-  // It throws rather than yielding undefined because the comparisons above are also resolutions:
-  // two instances showing the same file need no cross-fade, and two *undeclared* names would both
-  // resolve to nothing, compare equal, and slip past the element-building call that is otherwise
-  // the only thing reporting them. Reaching that takes a second undeclared name after a first has
-  // already thrown, which no advance can do - a throw leaves the render unfinished and the next
-  // advance re-renders the same state - so this is one invariant held in one place rather than a
-  // bug fix.
+  // Throws rather than returning undefined: two undeclared names would otherwise compare as the same file.
   private resolve(actors: Record<string, Actor>, sprite: SpriteInstance): string {
     const path = spriteAssetPath(actors, sprite)
     if (path === undefined)
@@ -199,11 +169,9 @@ export class SpriteRenderer {
   }
 
   private addTransitionEndPromise(animPromises: Promise<void>[], elem: HTMLImageElement): void {
-    // console.log("Adding promise to", elem)
     const [promise, resolve] = createResolvablePromise()
     animPromises.push(promise)
     const handler = () => {
-      // console.log("Resolving", elem)
       elem.removeEventListener("transitionend", handler)
       resolve()
     }

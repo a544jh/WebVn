@@ -1,26 +1,3 @@
-/* The label panel's own pixels. The design canvas was not reachable when this landed, so the shell
-   was the asset panel's - an #eee title strip over a bordered white box - and the rows followed
-   `.vn-asset-row`'s lead. The canvas arrived after (the published WebVn.html, which draws the panel
-   in all twenty editor artboards) and its pixels are adopted: the 188px panel height in chrome.css,
-   the row's 7px left padding, the "line N" trailing at 11px, and the current row's 700 weight. One
-   thing the canvas draws and this keeps anyway: the current row's quiet fill - decided 2027-01-01,
-   over the ticket's own "rule and weight over a quiet fill", because the fill is what makes the
-   current label findable in a long list. Read assetPanel.css's header first; the colour vocabulary
-   it states is the one this obeys.
-
-   Its font and its tokens come from src/chrome/. The one colour decision worth stating: **the
-   current label spends no status colour.** It is one fact about where the playhead is, not news,
-   so it is marked in the playhead's own blue - `--vn-editor-marker-position`, the same the script
-   gutter paints on the same line - and none of the three status colours is spent on it. */
-
-/* The host's place in the column - the fixed height beside `#vn-asset-panel`'s `flex: 1` - is
-   `#vn-label-panel`'s rule in chrome.css. Everything the panel draws lives here.
-
-   `min-width: 0` is the horizontal half of the same argument `#vn-session-column`'s height wins: a
-   flex item's automatic minimum size is its min-content width, and a label name is a nowrap string
-   whose min-content is its full width - so a long name grew the panel past the column's 280px and
-   the row's own ellipsis never had a constrained width to truncate at (measured 579px, reported
-   2027-01-02). */
 .vn-label-panel {
   flex: 1;
   min-width: 0;
@@ -46,10 +23,6 @@
   font-weight: 600;
 }
 
-/* The part that scrolls, and the height it scrolls within is the panel's - the same arrangement
-   `.vn-asset-list` is in, and for the same reason: the bar stays put and a long list moves under
-   it. `overflow-x` hidden rather than auto for the reason assetPanel.css gives: a label truncates
-   instead, or the list stops being scannable at exactly the long names where scanning matters. */
 .vn-label-list {
   flex: 1;
   min-height: 0;
@@ -60,15 +33,10 @@
   overflow-x: hidden;
 }
 
-/* A row is a `<button>` because the click is the whole row's action - unlike an asset row, whose
-   controls sit beside it. The transparent left border is what the current label's rule replaces:
-   the same box, so marking one changes the colour and not the layout of the row under it. */
 .vn-label-row {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  /* The canvas's own padding: 7px on the left so the 3px border brings the text to 10px from the
-     edge, symmetric with the right. */
   padding: 3px 10px 3px 7px;
   font-family: inherit;
   font-size: 13px;
@@ -84,9 +52,6 @@
   background: #f5f5f5;
 }
 
-/* **The name leads, in the chrome's own monospace** - a label is an identifier the script writes,
-   which is what `.vn-asset-id` gives an asset id for. It truncates, with the line number kept whole
-   beside it: the number is the half an author scans for. */
 .vn-label-name {
   min-width: 0;
   overflow: hidden;
@@ -95,8 +60,6 @@
   font-family: var(--vn-editor-font-mono);
 }
 
-/* The line the label is on, muted, the way `.vn-asset-file` trails a filename. `flex: none` so a
-   long name cannot squeeze it. */
 .vn-label-line {
   margin-left: auto;
   flex: none;
@@ -104,11 +67,6 @@
   color: #555;
 }
 
-/* A rule and weight over a quiet fill. The canvas draws the rule and the 700 weight and no fill;
-   the fill is kept anyway (decided 2027-01-01) - it is what makes the current label findable in a
-   long list, and it is the playhead's blue diluted, the same hue the rule is, so the row reads as
-   "where the blue is" rather than as a second signal. The hover darkens it a step instead of
-   falling back to grey, which would read as leaving the section. */
 .vn-label-current {
   border-left-color: var(--vn-editor-marker-position);
   background: #e8f0fe;
@@ -119,8 +77,6 @@
   background: #dbe7fa;
 }
 
-/* `.vn-picker-empty`'s treatment, for the same kind of news as `.vn-asset-empty`'s: a statement
-   and not a warning, because a short story with no labels is completely ordinary. */
 .vn-label-empty {
   padding: 26px 8px 28px;
   display: flex;

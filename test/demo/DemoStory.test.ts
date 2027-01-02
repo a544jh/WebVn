@@ -24,28 +24,15 @@ import {
   textBoxText,
 } from "../helpers/vnHarness"
 
-// End-to-end coverage of the demo VN. The script is test-assets/script.yaml, which is what ships:
-// the standalone player plays it as the published folder it is served from, and the editor's Add
-// demo project imports it. src/demoStory.ts hands the same file to these tests.
-//
-// Importing DomRenderer is what pulls in BackgroundRenderer -> BlindsTransition/FadeTransition,
-// which is what makes "blinds"/"fade" valid values for the bg command's transition enum. Without
-// it every bg command in the demo fails to parse.
-
 const FIRST_LINE = "Hello, This is WebVn - A fast visual novel engine for the modern web."
 const FOX_LINE = new Array(6).fill("The quick brown fox jumps over the lazy dog.").join(" ")
 const MULTILINE = "This is a\nMultiline\nNode\n"
 const DECISION_QUESTION = "What decision are you going to make?"
 const CLOSED = "<textbox closed>"
 
-// The two options of the demo's decision, verbatim - the first one is a quoting torture test.
 const OPTION_GOOD = "asd: asd (quoted string)"
 const OPTION_BAD = "A bad one."
 
-// The freeform section. There is no ADV textbox in freeform mode; lines accumulate into boxes
-// placed by `freeformPos`, and consecutive lines at the same insertion point are appended to the
-// same box with a line break between them. A stop is written here as every box currently on
-// screen, joined by BOX_SEPARATOR.
 const BOX_SEPARATOR = " || "
 
 const FF_WHEEE = "Wheee!"
@@ -65,21 +52,18 @@ const FF_BOX_C_FULL = [FF_ANOTHER, FF_ACTOR_LINE, FF_BEFORE_CLEAR].join("\n")
 const FF_BOX_D = [FF_AFTER_CLEAR, FF_BACK_TO_ADV].join("\n")
 
 const FREEFORM_STOPS_FIRST_PASS = [
-  FF_WHEEE, // `mode: freeform` closes the ADV box; the first line opens a box at the default 0,0
-  FF_BOX_A, // same insertion point, so this line is appended to it
-  [FF_BOX_A, FF_NEW_BOX].join(BOX_SEPARATOR), // `freeformPos: {x: .5, y: .5, width: .2}`
+  FF_WHEEE,
+  FF_BOX_A,
+  [FF_BOX_A, FF_NEW_BOX].join(BOX_SEPARATOR),
   [FF_BOX_A, FF_BOX_B].join(BOX_SEPARATOR),
-  [FF_BOX_A, FF_BOX_B, FF_ANOTHER].join(BOX_SEPARATOR), // `freeformPos: {x: .2, y: .2, width: .2}`
-  [FF_BOX_A, FF_BOX_B, FF_BOX_C].join(BOX_SEPARATOR), // an actor line lands in the box too
+  [FF_BOX_A, FF_BOX_B, FF_ANOTHER].join(BOX_SEPARATOR),
+  [FF_BOX_A, FF_BOX_B, FF_BOX_C].join(BOX_SEPARATOR),
   [FF_BOX_A, FF_BOX_B, FF_BOX_C_FULL].join(BOX_SEPARATOR),
-  FF_AFTER_CLEAR, // `textbox: clear` wiped all three, and the next line reopens the last one
+  FF_AFTER_CLEAR,
   FF_BOX_D,
 ]
 
-// `mode: freeform` clears the boxes but NOT the insertion point, and the first pass left it at
-// {x: .2, y: .2, width: .2}. So the second pass opens there instead of at 0,0 - which means the
-// third `freeformPos` returns to a box that already exists and appends to it rather than opening
-// a new one, and the section only ever has two boxes on screen.
+// `mode: freeform` keeps the insertion point, so the second pass opens where the first one ended.
 const FF_MERGED = [FF_WHEEE, FF_APPENDED, FF_ANOTHER].join("\n")
 const FF_MERGED_C = [FF_MERGED, FF_ACTOR_LINE].join("\n")
 const FF_MERGED_FULL = [FF_MERGED_C, FF_BEFORE_CLEAR].join("\n")
@@ -96,7 +80,6 @@ const FREEFORM_STOPS_SECOND_PASS = [
   FF_BOX_D,
 ]
 
-// The scene between `label: loop` and the conditional jump back to it, which the demo plays twice.
 const actorScene = (freeformStops: string[]) => [
   "Here I am",
   "Just talking...",
@@ -108,15 +91,12 @@ const actorScene = (freeformStops: string[]) => [
   "Bye bye, actors",
   "Let's enter freeform mode!",
   ...freeformStops,
-  "Hello again!", // `mode: adv` cleared the freeform boxes and reopened the ADV textbox
+  "Hello again!",
   "Let's try some jumps",
 ]
 
-// The stops the player comes to rest at, in order, from the first stop up to the decision.
-// `$a` is 0 on the first pass through the actor scene so `jump: {to: loop, if: [$a, ==, 1]}` fires
-// once, and 2 on the second pass, so it falls through.
 const STOPS_UP_TO_DECISION = [
-  CLOSED, // textbox: close
+  CLOSED,
   FIRST_LINE,
   FOX_LINE,
   "Wait for audio to stop",
@@ -125,9 +105,9 @@ const STOPS_UP_TO_DECISION = [
   "And now... Actors!",
   ...actorScene(FREEFORM_STOPS_FIRST_PASS),
   ...actorScene(FREEFORM_STOPS_SECOND_PASS),
-  CLOSED, // textbox: close
-  "This is a YAML anchor", // the *anchor alias
-  DECISION_QUESTION, // rendered together with the decision, since Say does not stop before one
+  CLOSED,
+  "This is a YAML anchor",
+  DECISION_QUESTION,
 ]
 
 const FIRST_ACTOR_LINE = STOPS_UP_TO_DECISION.indexOf("Here I am")
@@ -135,20 +115,18 @@ const LOOPED_ACTOR_LINE = STOPS_UP_TO_DECISION.lastIndexOf("Here I am")
 const FREEFORM_START = STOPS_UP_TO_DECISION.indexOf(FF_WHEEE)
 const DECISION_STOP = STOPS_UP_TO_DECISION.length - 1
 
-// After picking the first option (jump: asd).
 const STOPS_AFTER_GOOD_CHOICE = [
   "More YAML quoting tests...",
-  "2", // the unquoted `- 2` above it is a number, and is dropped with a parser warning
-  "no", // YAML 1.2 core schema: `no` is a plain string, not a boolean
+  "2",
+  "no",
   "Quoted",
   MULTILINE,
   "I'm just some random dude",
   "But I'm a defined actor",
   CLOSED,
-  "Here I am", // jump: loop
+  "Here I am",
 ]
 
-// After picking the second option (jump: bad).
 const STOPS_AFTER_BAD_CHOICE = ["That was a bad choice.", "And here we go again...", "Here I am"]
 
 const freeformBoxes = (root: HTMLDivElement): HTMLDivElement[] =>
@@ -156,8 +134,6 @@ const freeformBoxes = (root: HTMLDivElement): HTMLDivElement[] =>
 
 const freeformTexts = (root: HTMLDivElement): string[] => freeformBoxes(root).map(boxText)
 
-// Everything legible on screen: the ADV textbox if the story is in adv mode, the freeform boxes
-// if it is in freeform mode, and CLOSED when neither is showing anything.
 const screenText = (root: HTMLDivElement): string => {
   const adv = textBoxText(root)
   if (adv !== null) return adv
@@ -174,8 +150,6 @@ const bgCanvas = (root: HTMLDivElement): HTMLCanvasElement =>
 
 type Pixel = [number, number, number, number]
 
-// Samples a horizontal line across the canvas. The blinds transition reveals the new background
-// in vertical slices, so a row sampled mid-transition contains both old and new pixels.
 const sampleRow = (canvas: HTMLCanvasElement, y: number, samples = 64): Pixel[] => {
   const ctx = canvas.getContext("2d") as CanvasRenderingContext2D
   const row = ctx.getImageData(0, y, canvas.width, 1).data
@@ -200,13 +174,10 @@ interface Harness {
   renderer: DomRenderer
   images: Record<string, HTMLImageElement>
   playCalls: PlayCall[]
-  // how many stops the harness has advanced past, i.e. the index into STOPS_UP_TO_DECISION
   stopIndex: number
 }
 
-// Puts the demo's real assets straight into the renderer's asset loaders, under the same keys
-// DomRenderer.loadAssets() would derive. Their src paths are relative to the page in the real
-// player, which does not resolve under the test runner's URL, hence loading them by hand.
+// Loaded by hand because the paths are relative to the page, which here is the test runner's.
 const loadDemoAssets = async (
   renderer: DomRenderer,
   state: VnPlayerState
@@ -225,15 +196,12 @@ const loadDemoAssets = async (
     imagePaths.map(async (path) => {
       const img = new Image()
       img.src = "/test-assets/" + path
-      // survives cloneNode, so tests can tell which asset an element in the DOM came from
       img.dataset.testAsset = path
       await img.decode()
       images[path] = img
     })
   )
 
-  // Playback is stubbed out below, so these never need to load. Keyed and labelled by file rather
-  // than by id, so the playCalls assertions say which track was played, not what it was called.
   for (const id in state.audioAssets) {
     const file = state.audioAssets[id].file
     const elem = new Audio()
@@ -248,8 +216,6 @@ let harnessRoot: HTMLDivElement
 let playCalls: PlayCall[]
 const realPlay = HTMLMediaElement.prototype.play
 
-// Chromium's autoplay policy rejects play() without a user gesture, and AudioRenderer does not
-// catch that. Stubbing it also gives us a log of what the demo asked to play, and how.
 beforeEach(() => {
   playCalls = []
   HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
@@ -258,10 +224,6 @@ beforeEach(() => {
   }
 
   harnessRoot = createVnRoot({ actions: true })
-  // This suite's own id. `createVnRoot` clears `TEST_MANIFEST`'s, which is the id a test that does
-  // not care uses - the demo has one of its own, and the seen-commands test below asserts a clean
-  // slate. It used to come free from a blanket `localStorage.clear()`, which took out the saves of
-  // whatever suite was running beside it.
   clearSaves(demoManifest.id)
 })
 
@@ -269,24 +231,16 @@ afterEach(() => {
   HTMLMediaElement.prototype.play = realPlay
 })
 
-// Boots the demo exactly like playerIndex.ts does and waits for the first stop.
 const startDemo = async (): Promise<Harness> => {
   const [state] = YamlParser.parseStory(demoYaml, demoManifest)
   const { player, renderer, firstStop } = mountVn(harnessRoot, state)
-  // Assets are only needed from the first advance on, so they can load while the renderer is
-  // already on its way to the first stop.
   const images = await loadDemoAssets(renderer, state)
   await firstStop
   return { root: harnessRoot, player, renderer, images, playCalls, stopIndex: 0 }
 }
 
-// One user advance with the animations skipped: the first click starts the animated render, and
-// every click after it lands while that render is still running, which re-renders straight to the
-// end state without moving the player on. Exactly what an impatient player does, and it keeps a
-// full walk of the demo down to a few hundred milliseconds instead of minutes.
-//
-// `stopped` has to be set synchronously from the finished callback: once the player is at rest the
-// next click would advance it past the stop we are waiting for.
+// A click during an animated render completes it without advancing, so clicking reaches the next stop fast.
+// `stopped` is set synchronously in the callback, or the next click would advance past that stop.
 const advanceFast = async (h: Harness): Promise<void> => {
   let stopped = false
   const stop = new Promise<void>((resolve) => {
@@ -324,8 +278,6 @@ const advanceCollect = async (h: Harness, steps: number): Promise<string[]> => {
   return texts
 }
 
-// Steps forward to the given index in STOPS_UP_TO_DECISION (0 is the first stop, which startDemo
-// already reached) and checks every line passed along the way.
 const advanceToStop = async (h: Harness, index: number): Promise<void> => {
   const from = h.stopIndex
   const texts = await advanceCollect(h, index - from)
@@ -355,7 +307,6 @@ describe("demo story - script", () => {
     ])
     expect(errors.every((e) => e.level === ErrorLevel.WARNING)).toBe(true)
 
-    // The three warned-about items produce no command at all, so the story just skips them.
     expect(state.labels).toEqual({ loop: 14, asd: 66, bad: 76 })
     expect(state.commands).toHaveLength(83)
   })
@@ -369,7 +320,6 @@ describe("demo story - narrative", () => {
     const texts = await advanceCollect(h, DECISION_STOP)
     expect(texts).toEqual(STOPS_UP_TO_DECISION.slice(1))
 
-    // $a drives the loop: incremented once per pass, so the conditional jump fires only the first time.
     expect(h.player.state.variables).toEqual({ a: 2 })
   }, 30000)
 
@@ -406,7 +356,6 @@ describe("demo story - narrative", () => {
     await advanceCollect(h, STOPS_AFTER_GOOD_CHOICE.indexOf(MULTILINE))
 
     const box = h.root.querySelector(".vn-adv-textbox") as HTMLDivElement
-    // one span per character, and every "\n" character became a <br>
     expect(box.children).toHaveLength(MULTILINE.length)
     expect(box.querySelectorAll("br")).toHaveLength(3)
     expect(textBoxText(h.root)).toBe(MULTILINE)
@@ -427,7 +376,7 @@ describe("demo story - textbox", () => {
 
     const box = h.root.querySelector(".vn-adv-textbox") as HTMLDivElement
     expect(box).not.toBeNull()
-    expect(box.children).toHaveLength(FIRST_LINE.length) // one span per character
+    expect(box.children).toHaveLength(FIRST_LINE.length)
     expect(textBoxText(h.root)).toBe(FIRST_LINE)
   }, 30000)
 
@@ -438,15 +387,15 @@ describe("demo story - textbox", () => {
     expect(nameTag(h.root)).toBeNull()
     const spans = [...(h.root.querySelector(".vn-adv-textbox") as HTMLDivElement).children]
     const colors = new Set(spans.map((s) => getComputedStyle(s).color))
-    expect([...colors]).toEqual(["rgb(96, 186, 255)"]) // #60baff
+    expect([...colors]).toEqual(["rgb(96, 186, 255)"])
   }, 30000)
 
   it("types text out one character at a time and completes it on the next click", async () => {
     const h = await startDemo()
-    await advanceFast(h) // FIRST_LINE - the textbox is now open, so the next line has no enter animation
+    await advanceFast(h)
 
     const stop = nextStop(h.renderer, h.player)
-    h.renderer.advance() // animated: FOX_LINE is ~270 characters at 20ms each
+    h.renderer.advance()
     await sleep(400)
 
     const typing = [...(h.root.querySelector(".vn-adv-textbox") as HTMLDivElement).children]
@@ -455,7 +404,7 @@ describe("demo story - textbox", () => {
     expect(shown.length).toBeGreaterThan(0)
     expect(shown.length).toBeLessThan(FOX_LINE.length)
 
-    h.renderer.advance() // this click must complete the line, not advance past it
+    h.renderer.advance()
     await stop
 
     const done = [...(h.root.querySelector(".vn-adv-textbox") as HTMLDivElement).children]
@@ -467,20 +416,20 @@ describe("demo story - textbox", () => {
     const h = await startDemo()
 
     await advanceToStop(h, FIRST_ACTOR_LINE)
-    expect(nameTag(h.root)?.textContent).toBe("Actor") // A1's `name`, not its id
-    expect(getComputedStyle(nameTag(h.root) as HTMLDivElement).color).toBe("rgb(128, 0, 128)") // purple
+    expect(nameTag(h.root)?.textContent).toBe("Actor")
+    expect(getComputedStyle(nameTag(h.root) as HTMLDivElement).color).toBe("rgb(128, 0, 128)")
 
-    await advanceFast(h) // "Just talking..." - same actor, tag stays put
+    await advanceFast(h)
     expect(nameTag(h.root)?.textContent).toBe("Actor")
 
-    await advanceFast(h) // "And here I come" - A2
+    await advanceFast(h)
     expect(nameTag(h.root)?.textContent).toBe("Actor2")
-    expect(getComputedStyle(nameTag(h.root) as HTMLDivElement).color).toBe("rgb(255, 165, 0)") // orange
+    expect(getComputedStyle(nameTag(h.root) as HTMLDivElement).color).toBe("rgb(255, 165, 0)")
 
-    await advanceCollect(h, 4) // "Whee!", "Bye", then A1's two lines over the crowd
+    await advanceCollect(h, 4)
     expect(nameTag(h.root)?.textContent).toBe("Actor")
 
-    await advanceFast(h) // "Bye bye, actors" (narrator)
+    await advanceFast(h)
     expect(screenText(h.root)).toBe("Bye bye, actors")
     expect(nameTag(h.root)).toBeNull()
   }, 30000)
@@ -510,15 +459,13 @@ describe("demo story - textbox", () => {
     expect(h.root.querySelector(".vn-adv-textbox")).toBeNull()
     expect(nameTag(h.root)).toBeNull()
 
-    await advanceFast(h) // the *anchor alias reopens it
+    await advanceFast(h)
     expect(textBoxText(h.root)).toBe("This is a YAML anchor")
     expect(nameTag(h.root)?.textContent).toBe("Actor")
   }, 30000)
 })
 
 describe("demo story - freeform mode", () => {
-  // The insertion points the demo's `freeformPos` commands set, in the order they are used. The
-  // first box uses the default insertion point, which no command in the demo ever sets.
   const DEFAULT_POS = { x: 0, y: 0, width: 1 }
   const SECOND_POS = { x: 0.5, y: 0.5, width: 0.2 }
   const THIRD_POS = { x: 0.2, y: 0.2, width: 0.2 }
@@ -533,11 +480,10 @@ describe("demo story - freeform mode", () => {
 
   it("swaps the ADV textbox for positioned freeform boxes and back again", async () => {
     const h = await startDemo()
-    await advanceToStop(h, FREEFORM_START - 1) // "Let's enter freeform mode!", still adv
+    await advanceToStop(h, FREEFORM_START - 1)
     expect(h.root.querySelector(".vn-adv-textbox")).not.toBeNull()
     expect(freeformBoxes(h.root)).toEqual([])
 
-    // `mode: freeform` closes the ADV box, and the first line opens a freeform one
     await advanceFast(h)
     expect(h.root.querySelector(".vn-adv-textbox")).toBeNull()
     expect(nameTag(h.root)).toBeNull()
@@ -546,38 +492,33 @@ describe("demo story - freeform mode", () => {
     expectBoxAt(boxes[0], DEFAULT_POS)
     expect(boxText(boxes[0])).toBe(FF_WHEEE)
 
-    // a second line at the same insertion point is appended to the same box
     await advanceFast(h)
     boxes = freeformBoxes(h.root)
     expect(boxes).toHaveLength(1)
     expect(boxText(boxes[0])).toBe(FF_BOX_A)
 
-    // `freeformPos` moves the insertion point, so the next line opens a box of its own
     await advanceFast(h)
     boxes = freeformBoxes(h.root)
     expect(boxes).toHaveLength(2)
     expectBoxAt(boxes[1], SECOND_POS)
     expect(boxText(boxes[1])).toBe(FF_NEW_BOX)
 
-    await advanceCollect(h, 2) // appended line, then the third `freeformPos` and its line
+    await advanceCollect(h, 2)
     boxes = freeformBoxes(h.root)
     expect(boxes).toHaveLength(3)
     expectBoxAt(boxes[2], THIRD_POS)
 
-    // an actor line in freeform mode is plain text in the box - no name tag anywhere
     await advanceFast(h)
     expect(boxText(freeformBoxes(h.root)[2])).toBe(FF_BOX_C)
     expect(nameTag(h.root)).toBeNull()
     expect(h.root.querySelector(".vn-adv-textbox")).toBeNull()
 
-    // `textbox: clear` empties the freeform state, and the next line reopens the last position
     await advanceCollect(h, 2)
     boxes = freeformBoxes(h.root)
     expect(boxes).toHaveLength(1)
     expectBoxAt(boxes[0], THIRD_POS)
     expect(boxText(boxes[0])).toBe(FF_AFTER_CLEAR)
 
-    // `mode: adv` clears the freeform boxes and brings the ADV textbox back
     await advanceCollect(h, 2)
     expect(screenText(h.root)).toBe("Hello again!")
     expect(freeformBoxes(h.root)).toEqual([])
@@ -589,8 +530,6 @@ describe("demo story - freeform mode", () => {
     const h = await startDemo()
     await advanceToStop(h, LOOPED_ACTOR_LINE + (FREEFORM_START - FIRST_ACTOR_LINE))
 
-    // `mode: adv` and `mode: freeform` both reset the boxes but leave freeformInsertionPoint
-    // alone, so the second pass starts where the first one finished instead of at 0,0
     expect(h.player.state.animatableState.freeformInsertionPoint).toEqual({ x: 0.2, y: 0.2, width: 0.2 })
     const boxes = freeformBoxes(h.root)
     expect(boxes).toHaveLength(1)
@@ -614,62 +553,51 @@ describe("demo story - sprites", () => {
     const a1Two = h.images[spriteFilePath("A1", "2.png")]
     const a2Idle = h.images[spriteFilePath("A2", "idle.png")]
 
-    // `show: {actor: A1, sprite: idle}` - centered, since x/y/anchors all default to 0.5
     await advanceToStop(h, FIRST_ACTOR_LINE)
     let sprites = liveSprites(h.root)
     expect(Object.keys(sprites)).toEqual(["A1"])
     expect(sprites["A1"].dataset.testAsset).toBe(spriteFilePath("A1", "idle.png"))
     expect(sprites["A1"].style.transform).toBe(expectedSpriteTransform(a1Idle, 0.5, 0.5, 0.5, 0.5))
 
-    // `show: {actor: A1, sprite: "2", x: .2}` - crossfade to another sprite, further left
     await advanceFast(h)
     sprites = liveSprites(h.root)
     expect(Object.keys(sprites)).toEqual(["A1"])
     expect(sprites["A1"].dataset.testAsset).toBe(spriteFilePath("A1", "2.png"))
     expect(sprites["A1"].style.transform).toBe(expectedSpriteTransform(a1Two, 0.2, 0.5, 0.5, 0.5))
-    expect(spriteElems(h.root)).toHaveLength(1) // the old element is gone, not just orphaned
+    expect(spriteElems(h.root)).toHaveLength(1)
 
-    // `show: {actor: A2, ... x: 0, y: 0, anchorX: 0, anchorY: 0}` - top left corner
     await advanceFast(h)
     sprites = liveSprites(h.root)
     expect(Object.keys(sprites).sort()).toEqual(["A1", "A2"])
     expect(sprites["A2"].dataset.testAsset).toBe(spriteFilePath("A2", "idle.png"))
     expect(sprites["A2"].style.transform).toBe("translate(0px, 0px)")
 
-    // `show: {actor: A2, ... x: 1, y: 1, anchorX: 1, anchorY: 1}` - bottom right corner
     await advanceFast(h)
     sprites = liveSprites(h.root)
     expect(sprites["A2"].style.transform).toBe(expectedSpriteTransform(a2Idle, 1, 1, 1, 1))
 
-    // `hide: A2`, then four `show`s of A2's one sprite under ids of their own. The map is keyed by
-    // id, so the same actor showing the same image is on screen four times over, alongside A1.
-    await advanceFast(h) // "Bye"
-    await advanceFast(h) // `hide: A2` then A1's line announcing the crowd - not shown yet
+    await advanceFast(h)
+    await advanceFast(h)
     expect(Object.keys(liveSprites(h.root))).toEqual(["A1"])
 
-    await advanceFast(h) // the four `show`s, then A1's second line
+    await advanceFast(h)
     const crowd = liveSprites(h.root)
     expect(Object.keys(crowd).sort()).toEqual(["A1", "crowd-1", "crowd-2", "crowd-3", "crowd-4"])
     for (const id of ["crowd-1", "crowd-2", "crowd-3", "crowd-4"]) {
       expect(crowd[id].dataset.testAsset).toBe(spriteFilePath("A2", "idle.png"))
     }
-    // Four instances of one declared sprite, each at its own x - so they are four elements, not one
-    // element moved four times.
     expect(new Set([...Object.values(crowd)].map((e) => e.style.transform)).size).toBe(5)
     expect(crowd["crowd-1"].style.transform).toBe(expectedSpriteTransform(a2Idle, 0.2, 0.9, 0.5, 1))
 
-    // each `hide` takes back the id its `show` named, leaving A1 alone on stage
-    await advanceFast(h) // `hide: crowd-1..4` then "Bye bye, actors"
+    await advanceFast(h)
     expect(screenText(h.root)).toBe("Bye bye, actors")
     expect(Object.keys(liveSprites(h.root))).toEqual(["A1"])
     expect(spriteElems(h.root)).toHaveLength(1)
 
-    // `hide: A1` then the line that leads into the freeform section - the stage is empty
     await advanceFast(h)
     expect(screenText(h.root)).toBe("Let's enter freeform mode!")
     expect(liveSprites(h.root)).toEqual({})
 
-    // and the conditional jump back to `label: loop` re-shows A1 from scratch
     await advanceToStop(h, LOOPED_ACTOR_LINE)
     const looped = liveSprites(h.root)
     expect(Object.keys(looped)).toEqual(["A1"])
@@ -702,7 +630,6 @@ describe("demo story - sprites", () => {
     const h = await startDemo()
     await advanceToStop(h, FREEFORM_START)
 
-    // `hide: A2` / `hide: A1` ran just before the freeform section
     expect(h.player.state.animatableState.sprites).toEqual({})
     expect(spriteElems(h.root)).toEqual([])
   }, 30000)
@@ -711,9 +638,8 @@ describe("demo story - sprites", () => {
 describe("demo story - decision", () => {
   it("renders both options with a staggered entry animation", async () => {
     const h = await startDemo()
-    await advanceToStop(h, DECISION_STOP - 1) // "This is a YAML anchor"
+    await advanceToStop(h, DECISION_STOP - 1)
 
-    // let this one play out fully, so the decision's entry animation actually runs
     const stop = nextStop(h.renderer, h.player)
     h.renderer.advance()
     await stop
@@ -723,10 +649,8 @@ describe("demo story - decision", () => {
     expect(items.map((i) => i.style.transform)).toEqual(["scaleY(1)", "scaleY(1)"])
     expect(items.map((i) => i.style.transitionDelay)).toEqual(["0ms", "300ms"])
 
-    // the Say before a decision does not stop, so the question and the options appear together
     expect(textBoxText(h.root)).toBe(DECISION_QUESTION)
 
-    // no "click to continue" arrow while a decision is pending, and skipping is not allowed
     expect(arrow(h.root).style.display).toBe("none")
     expect(skipAction(h.root).classList.contains("vn-action-disabled")).toBe(true)
   }, 30000)
@@ -739,7 +663,6 @@ describe("demo story - decision", () => {
     const stop = nextStop(h.renderer, h.player)
     items[0].click()
 
-    // the click blinks the picked option and locks input until the animation ends
     expect(items[0].classList.contains("vn-decision-item-blink")).toBe(true)
     expect(items[1].classList.contains("vn-decision-item-blink")).toBe(false)
     expect(h.renderer.ignoreInputs).toBe(true)
@@ -768,19 +691,15 @@ describe("demo story - audio", () => {
   it("starts the non-looping bgm, restarts it looping once it ends, then swaps and stops it", async () => {
     const h = await startDemo()
 
-    // `bgm: {audio: map01, loop: false}`
     await advanceToStop(h, STOPS_UP_TO_DECISION.indexOf("Wait for audio to stop"))
     expect(playCalls).toEqual([{ asset: "bgm/map01.ogg", loop: false }])
-    // The state holds the asset id; the file it resolves to is what actually played, above.
     expect(h.player.state.animatableState.audio).toEqual({ bgm: "map01", loopBgm: false, sfx: null })
 
-    // the line asks the player to wait for the track to finish - simulate that
     const playing = h.renderer["audioRenderer"]["bgmElem"] as HTMLAudioElement
     expect(playing.loop).toBe(false)
     playing.dispatchEvent(new Event("ended"))
     expect(h.renderer["audioRenderer"]["bgmElem"]).toBeNull()
 
-    // `bgm: map01` - same track, but looping this time, and nothing is playing
     await advanceFast(h)
     expect(screenText(h.root)).toBe("Looping audio")
     expect(playCalls).toEqual([
@@ -788,15 +707,13 @@ describe("demo story - audio", () => {
       { asset: "bgm/map01.ogg", loop: true },
     ])
 
-    // `bgm: daylight` - the old track fades out first (1500ms), then the new one starts
     await advanceFast(h)
     expect(screenText(h.root)).toBe("Another song...")
     expect(h.player.state.animatableState.audio.bgm).toBe("daylight")
-    expect(playCalls).toHaveLength(2) // not yet - still crossfading
+    expect(playCalls).toHaveLength(2)
     await sleep(2000)
     expect(playCalls[2]).toEqual({ asset: "bgm/dayl_preview.ogg", loop: true })
 
-    // `bgm: stop`
     await advanceFast(h)
     expect(screenText(h.root)).toBe("And now... Actors!")
     expect(h.player.state.animatableState.audio.bgm).toBeNull()
@@ -814,8 +731,6 @@ describe("demo story - audio", () => {
 
     expect(playCalls.slice(before)).toEqual([{ asset: "sfx/bigthump.ogg", loop: false }])
 
-    // sfx is a one-shot: State.advance clears it again, and `sfx: bigthump` is followed
-    // by two bg commands and a line before the story stops, so it is long gone by now
     expect(h.player.state.animatableState.audio.sfx).toBeNull()
 
     await advanceFast(h)
@@ -839,17 +754,15 @@ describe("demo story - background", () => {
     const h = await startDemo()
     await nextFrame()
 
-    // `bg: {image: a.png, transition: blinds, duration: 2000, ...}` then the first line
     const stop = nextStop(h.renderer, h.player)
     h.renderer.advance()
     await sleep(700)
 
-    // mid-transition: some slices already show a.png, the rest are still the white it faded from
     const midRow = sampleRow(bgCanvas(h.root), SCENE_HEIGHT / 2)
     expect(midRow.some(isWhite)).toBe(true)
     expect(midRow.some((p) => !isWhite(p))).toBe(true)
 
-    h.renderer.advance() // skip to the end state
+    h.renderer.advance()
     await stop
     await nextFrame()
     await nextFrame()
@@ -864,7 +777,6 @@ describe("demo story - background", () => {
     await nextFrame()
     await nextFrame()
 
-    // b.png is the last background set before the decision
     const row = sampleRow(bgCanvas(h.root), SCENE_HEIGHT / 2)
     expect(row.some((p) => p[3] > 0)).toBe(true)
   }, 30000)
@@ -874,11 +786,9 @@ describe("demo story - player actions", () => {
   it("only enables the skip action once the upcoming command has been seen", async () => {
     const h = await startDemo()
 
-    // first pass through the actor scene: everything ahead is new
     await advanceToStop(h, FIRST_ACTOR_LINE)
     expect(skipAction(h.root).classList.contains("vn-action-disabled")).toBe(true)
 
-    // second pass: the same commands, now seen, so skipping is allowed
     await advanceToStop(h, LOOPED_ACTOR_LINE)
     expect(skipAction(h.root).classList.contains("vn-action-disabled")).toBe(false)
   }, 30000)
@@ -893,7 +803,6 @@ describe("demo story - player actions", () => {
 
     expect(screenText(h.root)).toBe(FOX_LINE)
 
-    // and forward again to the same line
     await advanceFast(h)
     expect(screenText(h.root)).toBe("Wait for audio to stop")
   }, 30000)
@@ -904,14 +813,13 @@ describe("demo story - player actions", () => {
 
     await advanceToStop(h, STOPS_UP_TO_DECISION.indexOf("And now... Actors!"))
 
-    // exactly what playerIndex.ts does on boot: the key is the manifest's id, not a hardcoded name
     const saved = loadFromLocalStorage(demoManifest.id)
     expect(saved.saves).toEqual([])
 
     const [state] = YamlParser.parseStory(demoYaml, demoManifest)
     const reloaded = new VnPlayer(state, saved)
     expect(reloaded.state.seenCommands.contains(0)).toBe(true)
-    expect(reloaded.state.seenCommands.contains(11)).toBe(true) // "Another song..."
-    expect(reloaded.state.seenCommands.contains(72)).toBe(false) // the final jump, never reached
+    expect(reloaded.state.seenCommands.contains(11)).toBe(true)
+    expect(reloaded.state.seenCommands.contains(72)).toBe(false)
   }, 30000)
 })

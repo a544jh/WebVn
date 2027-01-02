@@ -5,8 +5,6 @@ import { Command } from "./Command"
 
 export type SimpleCommandParser = (s: string) => Command[]
 
-// TODO: handle multiple files and stuff at some point :)
-
 export enum ErrorLevel {
   WARNING,
   ERROR,
@@ -53,12 +51,10 @@ export const getCommandHandler = (command: string): ObjectToCommand | undefined 
 
 export interface VnParser {
   parseStory(text: string, manifest: VnManifest): [VnPlayerState, ParserError[]]
-  // Returns no manifest at all when validation fails, unlike parseStory, which always returns a
-  // playable state. docs/adr/0002-a-bad-manifest-is-fatal-a-bad-script-is-not.md says why.
+  // Null when validation fails, unlike parseStory, which always returns a playable state (ADR 0002).
   parseManifest(text: string): [VnManifest | null, ParserError[]]
 }
 
-// https://fettblog.eu/typescript-hasownproperty/
 export function tsHasOwnProperty<X extends unknown, Y extends PropertyKey>(
   obj: X,
   prop: Y

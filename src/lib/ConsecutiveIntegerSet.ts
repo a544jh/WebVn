@@ -17,11 +17,9 @@ export class ConsecutiveIntegerSet {
       const lowVal = typeof item === "number" ? item : item[0]
       const highVal = typeof item === "number" ? item : item[1]
       if (n < lowVal - 1) {
-        // insert in front
         this.arr.splice(i, 0, n)
         return this
       } else if (n === lowVal - 1) {
-        // extend low
         if (typeof item === "number") {
           this.arr[i] = [n, item]
         } else {
@@ -29,11 +27,9 @@ export class ConsecutiveIntegerSet {
         }
         return this
       } else if (n >= lowVal && n <= highVal) {
-        // in set, do nothing
         return this
       } else if (i < this.arr.length - 1 && n === highVal + 1 && n === getLowVal(this.arr[i + 1]) - 1) {
-        // merge 3
-        // [1,2]   [4,6] => [1,6]
+        // merge: [1,2] [4,6] => [1,6]
         if (typeof item === "number") {
           this.arr[i] = [item, getHighVal(this.arr[i + 1])]
         } else {
@@ -42,7 +38,6 @@ export class ConsecutiveIntegerSet {
         this.arr.splice(i + 1, 1)
         return this
       } else if (n === highVal + 1) {
-        // extend high
         if (typeof item === "number") {
           this.arr[i] = [item, n]
         } else {
@@ -51,16 +46,13 @@ export class ConsecutiveIntegerSet {
         return this
       }
     }
-    // append to end
     this.arr.push(n)
     return this
   }
 
   public contains(n: number): boolean {
-    // TODO could maybe binary search instead
     for (const item of this.arr) {
       if ((typeof item === "number" && n < item) || (Array.isArray(item) && n < item[0])) {
-        // array is sorted, already went past
         return false
       } else if (item === n) {
         return true
@@ -72,7 +64,7 @@ export class ConsecutiveIntegerSet {
   }
 
   public toJSON(): Intervals {
-    return this.arr // should deep clone..?
+    return this.arr
   }
 
   public static fromJSON(obj: Intervals): ConsecutiveIntegerSet {

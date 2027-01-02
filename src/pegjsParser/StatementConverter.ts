@@ -1,8 +1,6 @@
 import { Command } from "../core/commands/Command"
 import * as parser from "./parserWrapper.js"
 
-// Statements from pegjs parser
-
 export interface Statement {
   type: string
   line: number
@@ -56,7 +54,6 @@ class StatementConverter {
         ret.push(this.sayHandler(s))
       } else if (isCommandStatement(s)) {
         const handler = this.commandHandlers[s.command]
-        // TODO: undef check
         ret.push(handler(s))
       }
     }

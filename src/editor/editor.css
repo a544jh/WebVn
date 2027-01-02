@@ -1,7 +1,3 @@
-/* The editor's own pixels. The status colours it paints with - `--vn-editor-*` - moved to
-   src/chrome/chrome.css, because the picker's refusal banner needs them and renders before any
-   VnEditor is constructed. They kept their names; only their home changed. */
-
 .vn-position-gutter {
   width: 1em;
 }
@@ -16,14 +12,6 @@
 }
 
 .vn-editor-tab {
-  /* 13px - the size .vn-chrome-button names - rather than `font: inherit`.
-
-     That shorthand was this tab's own fix for a `<button>` rendering in the browser's UI font, from
-     before there was a src/chrome/ at all: `body` had no `font-family` then, so inheriting was how a
-     control joined the page. chrome.css now does that job for every control, and its comment states
-     the rule this broke - `font-family` rather than the `font` shorthand, "so a control keeps the
-     size it was given". The shorthand resets `font-size` too, and `body` names none, so the tab bar
-     was rendering at the browser's 16px while every other element in the chrome sat at 13-15. */
   font-size: 13px;
   border: 1px solid #ccc;
   border-bottom: none;
@@ -37,40 +25,20 @@
   font-weight: bold;
 }
 
-/* "the preview is running a different manifest" - this buffer did not parse, so it was not adopted. */
 .vn-editor-tab-error {
   color: red;
 }
 
-/* "in effect, with a file missing under it" - adopted, and the story plays until it reaches the
-   asset. Orange rather than red, and the same orange its gutter marker wears. */
 .vn-editor-tab-warning {
   color: orange;
 }
 
-/* The store indicator, pushed to the far edge of the tab bar so it cannot read as a third tab: the
-   tabs carry per-buffer error status and this is per-project.
-
-   A filled badge rather than coloured text. Text alone was the first attempt and it was effectively
-   invisible - a small grey label at the edge of a grey tab bar is exactly what an eye skips, and this
-   is the one thing on screen that answers "is my work safe". The fill is what makes it findable
-   without being looked for.
-
-   The two problem states share their tokens with the gutter markers setErrorMarker paints, so
-   orange means the same thing everywhere in this editor - something needs your attention but the
-   story still runs - and now says it in one place rather than agreeing by hand. Green is this element's own, because the gutter has no
-   "fine" marker to match - it says nothing when a buffer is clean. */
 .vn-editor-store-state {
   margin-left: auto;
   align-self: flex-end;
   padding: 2px 8px;
   border-radius: 3px;
-  /* 12px, the size picker.css gives a line that sits under a louder one. It was `0.85em`, which
-     resolved against the tab bar's inherited 16px rather than against the tabs - so the badge came
-     out at 13.6px and was the largest thing in the row it is meant to sit quietly at the end of. */
   font-size: 12px;
-  /* White on green and on red, black on orange: orange is light enough that white text on it fails
-     to be readable, which is the whole point of the change. */
   color: white;
   background: var(--vn-editor-status-ok);
 }
@@ -80,8 +48,6 @@
   background: var(--vn-editor-status-warning);
 }
 
-/* Quota exhaustion is a real outcome, and silently staying dirty forever is the worst version of
-   it. The console carries the error itself. */
 .vn-editor-store-state[data-vn-store-state="failed"] {
   color: white;
   background: var(--vn-editor-status-error);

@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { splitDocuments } from "../../src/yamlParser/yamlDocument"
 
-// The transport half of docs/adr/0003-the-url-payload-carries-the-manifest.md: a payload is a
-// `---` separated stream, and each half has to come back out as the text that went in so the two
-// parsers can read them on their own.
-
 const manifest = `# A leading comment.
 formatVersion: 1
 id: a-story

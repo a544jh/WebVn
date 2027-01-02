@@ -4,10 +4,7 @@ import { Decision } from "../../src/core/commands/controlFlow/Decision"
 import { Jump } from "../../src/core/commands/controlFlow/Jump"
 import { YamlParser } from "../../src/yamlParser/YamlParser"
 import { TEST_MANIFEST } from "../helpers/testManifest"
-// the command modules register themselves on import, and the player is what imports them all
 import "../../src/core/player"
-
-// A label the story does not have, found when the script is parsed. docs/adr/0008.
 
 const parse = (script: string) => YamlParser.parseStory(script, TEST_MANIFEST)
 const reported = (script: string) =>
@@ -40,7 +37,6 @@ describe("a jump to a label the story does not have", () => {
 })
 
 describe("a decision whose options go to labels the story does not have", () => {
-  // One gutter slot to a line, so two errors against one decision would show one of them.
   it("is one error naming each of them, and not the option that is fine", () => {
     const script = `story:
   - one

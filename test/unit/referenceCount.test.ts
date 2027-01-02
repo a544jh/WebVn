@@ -1,20 +1,11 @@
 import { describe, expect, it } from "vitest"
-// Every command registers its handler as a side effect of being imported, and `player.ts` is what
-// imports them all - without it the parser recognises nothing and every line is a warning.
 import "../../src/core/player"
 import { referenceCount } from "../../src/core/commands/references"
 import { NoOp } from "../../src/core/commands/NoOp"
 import { YamlParser } from "../../src/yamlParser/YamlParser"
 import { VnManifest } from "../../src/core/manifest"
 
-// How much of the script is about to stop drawing, which is what the remove confirmation says out
-// loud. docs/adr/0006: the author decides with the number in front of them rather than after.
-//
-// **No `bg` in here, and that is not an oversight.** Its schema's `transition` is a `z.enum` over
-// whatever `registerTransition` has registered, and the transitions live in
-// `src/domRenderer/bgTransitions/` - so in node there are none and every `bg` line is a warning.
-// Nothing about this function is per-kind beyond `sameReference`, which `audio` and `sprite`
-// exercise between them.
+// No `bg` here: no transition is registered in node, so every `bg` line would be a warning.
 
 const MANIFEST: VnManifest = {
   id: "reference-count",
@@ -48,14 +39,12 @@ story:
     expect(referenceCount(state.commands, { kind: "background", id: "cliffs" })).toBe(0)
   })
 
-  // An audio id and a background id may be the same word and mean different assets.
   it("counts only the kind it was asked about", () => {
     const state = storyOf("story:\n  - bgm: waves\n")
     expect(referenceCount(state.commands, { kind: "audio", id: "waves" })).toBe(1)
     expect(referenceCount(state.commands, { kind: "background", id: "waves" })).toBe(0)
   })
 
-  // Two actors may declare the same sprite name, and only one of them is being removed.
   it("counts a sprite against its own actor", () => {
     const state = storyOf(`
 story:
@@ -67,8 +56,6 @@ story:
     expect(referenceCount(state.commands, { kind: "sprite", actor: "A2", id: "idle" })).toBe(0)
   })
 
-  // What an author counts is places in their script, not commands: a multi-line command that names
-  // an id is one line to go and look at.
   it("counts a multi-line command once", () => {
     const state = storyOf(`
 story:
@@ -79,8 +66,6 @@ story:
     expect(referenceCount(state.commands, { kind: "audio", id: "waves" })).toBe(1)
   })
 
-  // A command that also named an id nobody declared was neutralized - and it is still a line that
-  // will stop drawing, which is what `NoOp` carrying the command it replaced is for.
   it("counts a neutralized command by what it replaced", () => {
     const [state] = YamlParser.parseStory(
       `

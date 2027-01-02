@@ -21,7 +21,6 @@ export class FreeformTextRenderer {
     committedBoxes: FreeformTextBox[] | undefined,
     animate: boolean
   ): Promise<void> {
-    // Handle non-animated state reset
     if (!animate) {
       this.resetAnimations()
     }
@@ -30,28 +29,23 @@ export class FreeformTextRenderer {
       return
     }
 
-    // Remove obsolete text boxes (present in committedBoxes but not in textBoxes)
     this.removeObsoleteBoxes(textBoxes, committedBoxes)
 
     const promises: Promise<void>[] = []
 
-    // Add or update text boxes
     for (const newBox of textBoxes) {
       const existingBox = committedBoxes?.find((b) => b.x === newBox.x && b.y === newBox.y && b.width === newBox.width)
 
       if (existingBox) {
-        // Update existing box
         const elem = this.getTextBoxElem({
           x: existingBox.x,
           y: existingBox.y,
           width: existingBox.width,
         })
         if (elem) {
-          // Reconcile text nodes
           promises.push(this.reconcileTextNodes(elem, existingBox, newBox, animate))
         }
       } else {
-        // Create a new box
         promises.push(this.createNewBox(newBox, animate))
       }
     }
@@ -91,13 +85,12 @@ export class FreeformTextRenderer {
     const newNodes = newBox.textNodes.length
 
     if (!animate || newNodes < existingNodes) {
-      // Reset text nodes, also just reset everything when we are undoing
+      // Also taken when undoing: everything is reset.
       const [animationFinished, resolveAnimationFinished] = createResolvablePromise()
       elem.innerHTML = ""
       appendTextNodesToDiv(newBox.textNodes, elem, false, resolveAnimationFinished)
       return animationFinished
     } else if (newNodes > existingNodes) {
-      // Append new nodes
       const [animationFinished, resolveAnimationFinished] = createResolvablePromise()
       const nodesToAppend = newBox.textNodes.slice(existingNodes)
       appendTextNodesToDiv(nodesToAppend, elem, animate, resolveAnimationFinished)

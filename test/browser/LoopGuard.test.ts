@@ -14,13 +14,6 @@ import {
   waitFor,
 } from "../helpers/vnHarness"
 
-// The loop guard: a story that goes round a `label`/`jump` pair with nothing to stop on. It used to
-// `alert()` - which leaves fullscreen - and throw; it is now the stage's own "Story error", with a way
-// out. .scratch/stage-dialogs/issues/01, drawn on the design canvas's Stage page.
-//
-// And the other way a story cannot go on, which stops in the same dialog: a jump, or an option, to a
-// label that does not exist. docs/adr/0008.
-
 const script = `
 story:
   - one
@@ -34,7 +27,6 @@ beforeEach(() => {
   window.alert = () => {
     throw new Error("window.alert was called - the stage shows its own errors")
   }
-  // the guard also tells the author, in the console, where the story went round
   vi.spyOn(console, "error").mockImplementation(() => undefined)
 })
 afterEach(() => {
@@ -58,10 +50,8 @@ const answerButton = (root: HTMLDivElement, label: string): HTMLDivElement => {
 const rightClick = (target: Element): boolean =>
   target.dispatchEvent(new MouseEvent("contextmenu", { button: 2, bubbles: true, cancelable: true }))
 
-// Plays to "two" and advances into the loop.
 const intoTheLoop = async (): Promise<StartedVn> => {
   const started = await startVn(script, { actions: true })
-  // to the stop rather than to the text: an advance while "two" is still typing out only finishes it
   await advanceVn(started)
   expect(textBoxText(started.root)).toBe("two")
   started.renderer.advance()
@@ -80,12 +70,10 @@ describe("the loop guard", () => {
     expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/loops endlessly.*on line \d+ of the script/))
   })
 
-  // A tap would run the same loop another ten thousand times.
   it("takes no taps on the stage while it is up", async () => {
     const started = await intoTheLoop()
     const [state, path] = [started.player.state, started.player.path]
 
-    // whatever a finger on the textbox would land on - under the error, that is the menu's dim
     const box = started.root.getBoundingClientRect()
     const tapped = document.elementFromPoint(box.left + 640, box.top + 640) as HTMLElement
     expect(started.root.contains(tapped)).toBe(true)
@@ -97,7 +85,6 @@ describe("the loop guard", () => {
     expect(started.player.path).toBe(path)
   })
 
-  // Closing it would leave a stage that cannot move.
   it("is not closed by a right-click", async () => {
     const started = await intoTheLoop()
     expect(rightClick(started.root)).toBe(false)
@@ -125,8 +112,6 @@ describe("the loop guard", () => {
     expect(started.player.path.getActions()).toEqual([])
   })
 
-  // Go back marks nothing new, but the loop's commands were all applied on the way round, so the line
-  // after "two" counts as read and Skip lights up - the likeliest next tap.
   it("is shown the same way when skip mode walks into the loop", async () => {
     const started = await intoTheLoop()
     answerButton(started.root, "Go back").click()
@@ -136,7 +121,6 @@ describe("the loop guard", () => {
     await waitFor("the Story error from skip mode", () => storyError(started.root) !== null)
     expect(started.renderer.skipMode).toBe(false)
 
-    // the walk that gave up never moved the player, so Go back has nowhere further to go
     answerButton(started.root, "Go back").click()
     await waitFor("the error to close", () => storyError(started.root) === null)
     expect(textBoxText(started.root)).toBe("two")
@@ -151,7 +135,6 @@ describe("the loop guard", () => {
     await waitFor("the Story error from the wheel", () => storyError(started.root) !== null)
   })
 
-  // Undoing an empty path replays from the top, which is the loop again.
   it("greys out Go back when the loop comes before the first stop", async () => {
     const root = createVnRoot({ actions: true })
     const [state] = YamlParser.parseStory("story:\n  - label: loop\n  - jump: loop\n  - never\n", TEST_MANIFEST)
@@ -166,7 +149,6 @@ describe("the loop guard", () => {
     expect(mounted.player.path.getActions()).toEqual([])
   })
 
-  // The editor reloads the story when the author fixes the script, and that reload renders.
   it("goes when anything renders a new frame", async () => {
     const started = await intoTheLoop()
     const [fixed] = YamlParser.parseStory("story:\n  - one\n  - two\n  - three\n", TEST_MANIFEST)
@@ -186,12 +168,10 @@ describe("a jump to a label that does not exist", () => {
   const goBack = async (started: StartedVn): Promise<void> => {
     answerButton(started.root, "Go back").click()
     await waitFor("the error to close", () => storyError(started.root) === null)
-    // the line is drawn again, and a tap while it is being drawn only finishes it
+    // A tap while the line is being redrawn only finishes it.
     await settle()
   }
 
-  // The jump is the next command, so the tap itself meets it; or a label stands in between, and the
-  // render loop meets it on its own way to the next stop.
   it.each([
     ["the tap meets", "  - jump: gone\n"],
     ["the render loop meets", "  - label: here\n  - jump: gone\n"],
@@ -209,7 +189,6 @@ describe("a jump to a label that does not exist", () => {
     expect(textBoxText(started.root)).toBe("two")
     expect(started.player.path.toShorthandPath()).toEqual(path)
 
-    // still there on the next tap, and the other way out works as well
     started.renderer.advance()
     await waitFor("the Story error again", () => storyError(started.root) !== null)
     answerButton(started.root, "Start over").click()
@@ -217,7 +196,6 @@ describe("a jump to a label that does not exist", () => {
     expect(storyError(started.root)).toBeNull()
   })
 
-  // The picked option has blinked and the stage has stopped listening to the decision by then.
   it("stops at an option that goes to one, and takes another answer after Go back", async () => {
     const started = await startVnWithErrors(`story:
   - one

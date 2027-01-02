@@ -23,7 +23,7 @@ export class TextBoxRenderer {
     if (animate && textBox === committedTextBox) {
       return Promise.resolve()
     }
-    // if we're NOT animating, we want to go ahead and clear the event listeners
+    // Drop pending listeners from an animated render.
 
     if (!animate) {
       const clone = this.advTextBox.cloneNode() as HTMLDivElement
@@ -33,11 +33,9 @@ export class TextBoxRenderer {
     }
 
     if (textBox === null) {
-      // exit
-      // close adv box
       if (animate && committedTextBox?.type === TextBoxType.ADV && this.root.contains(this.advTextBox)) {
         const [promise, resolve] = createResolvablePromise()
-        await this.renderAdvNameTag(undefined, undefined, true) // animate nametag removal...
+        await this.renderAdvNameTag(undefined, undefined, true)
         this.advTextBox.style.transform = "scaleY(0)"
         const removeFromDom = () => {
           this.advTextBox.removeEventListener("transitionend", removeFromDom)
@@ -53,7 +51,6 @@ export class TextBoxRenderer {
       return Promise.resolve()
     }
 
-    // maybe use dict to lookup, or class instance method....
     switch (textBox.type) {
       case TextBoxType.ADV:
         return this.renderAdv(committedTextBox, textBox as ADVTextBox, animate)
@@ -65,16 +62,11 @@ export class TextBoxRenderer {
   private async renderAdv(committedAdv: ADVTextBox | null, adv: ADVTextBox, animate: boolean): Promise<void> {
     const [animationFinished, resolveAnimationFinished] = createResolvablePromise()
 
-    // The box this pass writes into, captured before the first await rather than read again after
-    // it. An unanimated render swaps in a fresh clone (see `render`), so a pass that resumes here
-    // after being superseded appends into the element it started with - which is by then detached -
-    // instead of piling its text on top of the text that replaced it. Belt and braces: reaching it
-    // takes an overlap the two `animate` cases below already rule out, and ROUGH_EDGES.md's entry
-    // on this says what is still needed for the one they do not.
+    // Captured before the first await: an unanimated render swaps in a clone, and a superseded pass must not
+    // append to it. See ROUGH_EDGES.md for the overlap this does not cover.
     const box = this.advTextBox
-    box.innerHTML = "" // this will clear any pending span event listners?
+    box.innerHTML = ""
 
-    // enter
     if (!this.root.contains(box)) {
       this.root.appendChild(box)
       if (animate) {
@@ -93,11 +85,8 @@ export class TextBoxRenderer {
 
     const prevNameTag = committedAdv === null ? undefined : committedAdv.nameTag
     const nameTagFinished = this.renderAdvNameTag(prevNameTag, adv.nameTag, animate)
-    // Awaited only to sequence the text after the name tag's entrance, and there is nothing to
-    // sequence when nothing animates: awaiting anyway - even an already settled promise - yields a
-    // microtask, which is enough for a second render issued in the same turn to interleave between
-    // the clear above and the append below. An unanimated render has to land in one step, which is
-    // what "jump straight to end-state" means everywhere else in this renderer.
+    // Awaited only when animating: even a settled promise yields a microtask, in which a second render could
+    // interleave between the clear above and the append below.
     if (animate) await nameTagFinished
 
     appendTextNodesToDiv(adv.textNodes, box, animate, resolveAnimationFinished)
@@ -131,13 +120,12 @@ export class TextBoxRenderer {
     }
 
     if (!animate) {
-      // remove event listeners to prevent race conditions...
+      // Cloning drops listeners.
       const clone = this.advNameTag.cloneNode(true) as HTMLDivElement
       this.advNameTag.replaceWith(clone)
       this.advNameTag = clone
     }
 
-    // exit
     if (nameTag === undefined) {
       if (this.root.contains(this.advNameTag)) {
         if (animate) {
@@ -168,16 +156,13 @@ export class TextBoxRenderer {
       return
     }
 
-    // enter
     if (prevNameTag === undefined) {
       this.advNameTag.style.transform = "scaleY(0)"
       setNameTagProps()
       this.advNameTag.offsetHeight // force reflow
       this.advNameTag.style.transform = "scaleY(1)"
       this.advNameTag.addEventListener("transitionend", finishTransition)
-      // swap
     } else if (prevNameTag.name !== nameTag.name || prevNameTag.color !== nameTag.color) {
-      // TODO: deep compare
       this.advNameTag.style.transform = "scaleY(0)"
       this.advNameTag.addEventListener("transitionend", changeNameTransition)
     } else {

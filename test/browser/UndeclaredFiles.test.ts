@@ -16,18 +16,9 @@ import {
   waitFor,
 } from "../helpers/vnHarness"
 
-// Files under `assets/` that no declaration points at, in the asset panel - CONTEXT.md's _undeclared
-// file_. `.scratch/asset-panel/issues/06` is the ticket, and the canvas's `AssetUndeclared`,
-// `DeclareAsset`, `DeclareSprite`, `DeclareMissing` and `RemoveUndeclared` boards are what it draws.
-// Which group a file lands in is pinned in `test/unit/undeclaredFiles.test.ts`; this is the panel
-// drawing that, and the two writes it adds.
-
-// Named after this suite: `navigator.locks` is origin-wide and knows nothing about scratch roots.
 const SCRATCH = "undeclared-files-suite"
 const PROJECT = "undeclared-files-project"
 
-// `storm` points at a file that is not there, which is the commonest way an undeclared file appears:
-// `file:` edited by hand, leaving the file it used to name behind.
 const MANIFEST = `formatVersion: 1
 id: undeclared-files
 title: Undeclared Files
@@ -43,7 +34,6 @@ actors:
 const SCRIPT = "story:\n  - A line.\n"
 
 const LISTING = [
-  // The project describing itself, which is never listed.
   "manifest.yaml",
   "script.yaml",
   "assets/backgrounds/a.png",
@@ -69,14 +59,12 @@ const declaredRow = (started: StartedEditor, key: string): HTMLElement | null =>
 const header = (started: StartedEditor, key: string): HTMLElement | null =>
   started.panelRoot.querySelector(`.vn-asset-group[data-vn-asset-group="${key}"]`)
 
-// The listing lands a moment after mount, so a suite waits for the row it is about to look at.
 const waitForRow = async (started: StartedEditor, path: string): Promise<HTMLElement> => {
   await waitFor(`${path}'s row to appear`, () => undeclaredRow(started, path) !== null)
   return undeclaredRow(started, path) as HTMLElement
 }
 
-// The list as an author reads it, top to bottom: `# name trailing` for a header, the manifest key
-// for a declared row, `~path` for an undeclared one.
+// `# name trailing` is a header, a manifest key a declared row, and `~path` an undeclared one.
 const drawn = (started: StartedEditor): string[] =>
   [...(started.panelRoot.querySelector(".vn-asset-list")?.children ?? [])].map((child) => {
     const elem = child as HTMLElement
@@ -119,7 +107,6 @@ describe("undeclared files in the asset panel", () => {
     await waitForRow(started, "assets/notes.txt")
 
     expect(drawn(started)).toEqual([
-      // The count stays a count of declarations: two, with four rows under it.
       "# Backgrounds 2",
       "backgrounds/cliffs",
       "backgrounds/storm",
@@ -131,13 +118,10 @@ describe("undeclared files in the asset panel", () => {
       "# A1 1",
       "actors/A1/sprites/idle",
       "~assets/sprites/A1/scared.png",
-      // A folder whose actor nobody declared says so where the count goes - and a lowercase one is
-      // drawn too, though nothing could ever declare it.
       "# Ghost not declared",
       "~assets/sprites/Ghost/idle.png",
       "# ghost not declared",
       "~assets/sprites/ghost/x.png",
-      // Last, and only because something is in it. Nothing outside assets/ is listed at all.
       "# Other files",
       "~assets/notes.txt",
     ])
@@ -152,8 +136,6 @@ describe("undeclared files in the asset panel", () => {
     expect(undeclaredRow(started, "assets/notes.txt")?.querySelector(".vn-asset-name")?.textContent).toBe("notes.txt")
   })
 
-  // Orange means a declared file is missing. An undeclared one is its opposite and changes nothing
-  // about what plays, so it wears no status colour at all.
   it("wears no orange, beside a missing row that does", async () => {
     const started = await start()
     const row = await waitForRow(started, "assets/backgrounds/storm.png")
@@ -176,7 +158,6 @@ describe("undeclared files in the asset panel", () => {
       expect(control(started, path, "remove")).not.toBeNull()
       expect(control(started, path, "replace")).toBeNull()
     }
-    // Absent rather than disabled: in Other files, and under a folder no actor could be called.
     for (const path of ["assets/notes.txt", "assets/sprites/ghost/x.png"]) {
       expect(control(started, path, "preview")).not.toBeNull()
       expect(control(started, path, "declare")).toBeNull()
@@ -184,8 +165,6 @@ describe("undeclared files in the asset panel", () => {
     }
   })
 
-  // A fresh import of an archive with a bare manifest: "Nothing declared yet." over it would hide
-  // exactly the files this exists to show.
   it("draws the groups rather than the empty state when the only files are undeclared", async () => {
     const bare = "formatVersion: 1\nid: undeclared-files\ntitle: Undeclared Files\n"
     const started = await startEditor(bare, SCRIPT, { taken: ["assets/backgrounds/x.png"] })
@@ -195,9 +174,6 @@ describe("undeclared files in the asset panel", () => {
     expect(drawn(started)).toEqual(["# Backgrounds 0", "~assets/backgrounds/x.png", "# Audio 0", "# Actors 0"])
   })
 
-  // `declaresActor`'s one rule: the engine has `default` and `narrator` either way, but the manifest
-  // declares them only by declaring a sprite - and Declare on such a folder adds the actor just as it
-  // would `Ghost`, so the dialog says so.
   it("draws a sprite folder for the engine's own actors as not declared, until they declare a sprite", async () => {
     const started = await start({ taken: [...LISTING, "assets/sprites/narrator/n.png"] })
     await waitForRow(started, "assets/sprites/narrator/n.png")
@@ -239,7 +215,6 @@ describe("declaring an undeclared file", () => {
     await waitForDialog()
 
     expect(openDialog()?.querySelectorAll("input, select")).toHaveLength(1)
-    // The basename of the last segment, so a nested file offers `sketch` rather than `old/sketch`.
     expect(idInput().value).toBe("sketch")
     expect(dialogText()).toBe(
       "Declaring old/sketch.png as a background. It is already in this project, so nothing is copied."
@@ -253,8 +228,6 @@ describe("declaring an undeclared file", () => {
     expect(written.size).toBe(0)
   })
 
-  // No listing is read for this - an adoption changes what is declared and never what is on disk, and
-  // the draw subtracts against the state it has by then.
   it("turns into the declared row when it is declared by hand", async () => {
     const started = await start()
     await waitForRow(started, "assets/audio/gulls.ogg")
@@ -266,8 +239,6 @@ describe("declaring an undeclared file", () => {
     expect(undeclaredRow(started, "assets/audio/gulls.ogg")).toBeNull()
   })
 
-  // The commonest case, and the prefill lands on exactly the id that is taken: `file: storm.png`
-  // edited to `storm-night.png` leaves `storm.png` undeclared, and Declare on it offers `storm`.
   it("names the fix when the id is declared and its file is missing", async () => {
     const started = await start()
     await waitForRow(started, "assets/backgrounds/storm.png")
@@ -316,7 +287,6 @@ describe("declaring an undeclared file", () => {
     await waitFor("the declared row to appear", () => declaredRow(started, "actors/Ghost/sprites/idle") !== null)
     const [manifest] = YamlParser.parseManifest(started.editor.getManifestText())
     expect(manifest?.actors.Ghost?.sprites).toEqual({ idle: "idle.png" })
-    // The same branch, now an actor with a declaration to count.
     expect(header(started, "actors/Ghost")?.querySelector(".vn-asset-group-count")?.textContent).toBe("1")
   })
 
@@ -370,8 +340,6 @@ describe("removing an undeclared file", () => {
   })
 })
 
-// The listing is read again after every one of the panel's jobs, succeeded or failed, which is what
-// keeps the rows agreeing with the folder without reading it on every adoption.
 describe("the rows follow the folder", () => {
   const undeclaredPaths = (started: StartedEditor): string[] =>
     [...started.panelRoot.querySelectorAll(".vn-asset-row.vn-asset-undeclared")].map(
@@ -399,9 +367,6 @@ describe("the rows follow the folder", () => {
     expect(undeclaredRow(started, "assets/backgrounds/a.png")).toBeNull()
   })
 
-  // Reachable only when the manifest buffer changes while Add asset is copying the file: the bytes
-  // land and the declaration does not. The dialog says so, and the file is a row from then on rather
-  // than a sentence telling the author to go and type its line.
   it("turns a file whose declaration could not be written into an undeclared row", async () => {
     const flow = "{formatVersion: 1, id: undeclared-files, title: Undeclared Files}\n"
     let started: StartedEditor | undefined = undefined
@@ -425,7 +390,6 @@ describe("the rows follow the folder", () => {
   })
 
   it("keeps a file's row when its declaration is refused", async () => {
-    // A flow-style manifest parses, so the panel is not gated - but no declaration can be spliced in.
     const flow = "{formatVersion: 1, id: undeclared-files, title: Undeclared Files, backgrounds: {cliffs: a.png}}\n"
     const started = await startEditor(flow, SCRIPT, { resolver: servedAssets(), taken: LISTING })
     await waitForRow(started, "assets/backgrounds/storm.png")
@@ -452,8 +416,6 @@ describe("the rows follow the folder", () => {
     await waitForDialog()
     confirm()
 
-    // The declaration went first, as ADR 0006 orders it, and the delete failed: the file is still on
-    // disk with nothing declaring it, which is a row from here on rather than a console line.
     await waitForRow(started, "assets/backgrounds/a.png")
     expect(declaredRow(started, "backgrounds/cliffs")).toBeNull()
   })
@@ -475,10 +437,7 @@ describe("the rows follow the folder", () => {
   })
 })
 
-// Listings resolve when the walk does, which is not the order they were asked in.
 describe("the listing", () => {
-  // A listing the test lets go of when it chooses, taken as a snapshot of what was present when it was
-  // asked - which is what a walk started then would have seen.
   const held = () => {
     let release: () => void = () => undefined
     const listing = (present: ReadonlySet<string>) => {
@@ -496,13 +455,11 @@ describe("the listing", () => {
       list: (call, present) => (call === 1 ? mount.listing(present) : Promise.resolve(new Set(present))),
     })
 
-    // The mount's listing is still out, and a job's lands first: cliffs' file is deleted.
     declaredRow(started, "backgrounds/cliffs")?.querySelector<HTMLButtonElement>(".vn-asset-remove")?.click()
     await waitForDialog()
     confirm()
     await waitForRow(started, "assets/notes.txt")
 
-    // The mount's listing still holds a.png. Landing now, it would draw a deleted file.
     mount.release()
     await settle()
     expect(undeclaredRow(started, "assets/backgrounds/a.png")).toBeNull()
@@ -516,18 +473,15 @@ describe("the listing", () => {
         call === 1 ? mount.listing(present) : Promise.reject(new DOMException("walk", "NotFoundError")),
     })
 
-    // The delete is refused, so nothing on disk changes - and the job's own listing fails.
     declaredRow(started, "backgrounds/cliffs")?.querySelector<HTMLButtonElement>(".vn-asset-remove")?.click()
     await waitForDialog()
     confirm()
     await waitFor("the remove to finish", () => declaredRow(started, "backgrounds/cliffs") === null)
 
-    // The mount's listing is the newest that answered, and right: a.png is on disk, declared by nothing.
     mount.release()
     await waitForRow(started, "assets/backgrounds/a.png")
   })
 
-  // "Nothing" before the first listing is only what is not known yet.
   it("does not say nothing is declared until a listing has found nothing", async () => {
     const bare = "formatVersion: 1\nid: undeclared-files\ntitle: Undeclared Files\n"
     const mount = held()
@@ -550,7 +504,6 @@ describe("the listing", () => {
   })
 })
 
-// Through the boot that ships: the listing is a real walk, and a remove really takes the file off disk.
 describe("undeclared files in a stored project", () => {
   beforeEach(async () => {
     await releaseStoredEditorLock()
@@ -583,7 +536,6 @@ describe("undeclared files in a stored project", () => {
     expect(await storedManifest(PROJECT)).toBe(MANIFEST)
   })
 
-  // Through `storeNow`, like Add asset's declaration: on disk at once rather than after the debounce.
   it("declares a stored file without copying it, and stores the declaration at once", async () => {
     const started = await startEditorFromStore(PROJECT)
     await waitForRow(started, "assets/backgrounds/old-cliffs.png")

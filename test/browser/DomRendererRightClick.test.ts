@@ -10,14 +10,9 @@ story:
   - Second line
 `
 
-// Returns false when the handler called preventDefault, i.e. when the VN claimed the click and
-// the browser's own context menu stays away.
 const rightClick = (target: Element): boolean =>
   target.dispatchEvent(new MouseEvent("contextmenu", { button: 2, bubbles: true, cancelable: true }))
 
-// What a long press looks like: a pointerdown, then the contextmenu it turns into half a
-// second later. Chromium gives that event a pointerType of its own; not every browser does,
-// hence both halves.
 const longPress = (target: Element, pointerType: string): boolean => {
   target.dispatchEvent(new PointerEvent("pointerdown", { pointerType, bubbles: true, cancelable: true }))
   return target.dispatchEvent(new PointerEvent("contextmenu", { pointerType, bubbles: true, cancelable: true }))
@@ -50,7 +45,6 @@ describe("DomRenderer right click", () => {
   })
 
   it("leaves a long press on a touchscreen to the platform", async () => {
-    // not cancelled either: on touch the VN is not in this gesture at all
     expect(longPress(root, "touch")).toBe(true)
 
     expect(renderer.isMenuOpen()).toBe(false)
@@ -59,7 +53,6 @@ describe("DomRenderer right click", () => {
   })
 
   it("still opens on a mouse, and on a contextmenu event carrying no pointer type of its own", async () => {
-    // a touch that came before must not disarm the mouse
     longPress(root, "touch")
 
     root.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", button: 2, bubbles: true }))
@@ -73,13 +66,11 @@ describe("DomRenderer right click", () => {
     expect(rightClick(root.querySelector(".vn-menu-container") as Element)).toBe(false)
     expect(renderer.isMenuOpen()).toBe(false)
 
-    // and opens it again from the top, not back at the save menu
     rightClick(root)
     expect(pauseMenuIsUp(root)).toBe(true)
   })
 
   it("takes over from skip mode, like the menu button does", async () => {
-    // skip mode only runs through text that has been seen, so read ahead and come back
     const stop = nextStop(renderer, player)
     renderer.advance()
     await stop
@@ -94,7 +85,6 @@ describe("DomRenderer right click", () => {
     rightClick(root)
     expect(renderer.skipMode).toBe(false)
 
-    // nothing is skipped behind the open menu
     const line = textBoxText(root)
     await settle()
     expect(textBoxText(root)).toBe(line)

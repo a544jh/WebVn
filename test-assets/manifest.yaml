@@ -17,17 +17,14 @@ actors:
     sprites:
       idle: idle.png
       "2": "2.png"
-  # Declared and nothing more, which is the whole of what an actor with no styling needs: the script
-  # speaks as Rando and the engine's default actor supplies the rest. An id no declaration answers is
-  # a warning against the line that named it, so a cast member gets an entry even when it is empty.
+  # An actor with no styling of its own still has to be declared.
   Rando: {}
 
 backgrounds:
   a: a.png
   b: b.png
 
-# A bare string is the whole declaration when there is nothing to credit; the pause menu shows the
-# title and artist of whichever track is playing.
+# The pause menu shows the title and artist of the track that is playing.
 audioAssets:
   map01: bgm/map01.ogg
   daylight:

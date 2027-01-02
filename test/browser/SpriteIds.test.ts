@@ -4,10 +4,6 @@ import { spriteFilePath } from "../../src/domRenderer/assetPaths"
 import { VnManifest } from "../../src/core/manifest"
 import { advanceVn, liveSprites, startVn, startVnWithErrors, textBoxText } from "../helpers/vnHarness"
 
-// A sprite instance's id is what a `show` writes to and a `hide` takes back, and it defaults to the
-// actor. Two ids for one actor put that actor on screen twice - which the sprite map, keyed by
-// actor, made impossible before.
-
 const MANIFEST: VnManifest = {
   id: "sprite-ids",
   title: "Sprite Ids",
@@ -21,8 +17,6 @@ const SPRITE_COLORS: Record<string, string> = {
   [spriteFilePath("Jenny", "b.png")]: "#2980b9",
 }
 
-// A coloured rectangle per declared file, put straight into the renderer's image loader so the
-// sprites render without a network fetch. dataset.testAsset survives cloneNode.
 const registerTestSprites = async (renderer: DomRenderer): Promise<void> => {
   const assets = renderer["imageLoader"]["assets"] as Record<string, HTMLImageElement>
   for (const path in SPRITE_COLORS) {
@@ -59,9 +53,6 @@ story:
   - Nobody
 `
 
-// A declared sprite name is checkable against the manifest, unlike an instance id, so an unknown one
-// is the manifest and the script disagreeing - reported at parse time, and the `show` that named it
-// neutralized, rather than swallowed or thrown several scenes later.
 const undeclaredScript = `
 story:
   - Before anyone is shown
@@ -83,7 +74,6 @@ describe("sprite ids", () => {
     await advanceVn(started)
     const both = liveSprites(started.root)
     expect(Object.keys(both).sort()).toEqual(["Jenny", "jenny-twin"])
-    // The script names declared sprites; the manifest is what says which file each one is.
     expect(both["Jenny"].dataset.testAsset).toBe(spriteFilePath("Jenny", "a.png"))
     expect(both["jenny-twin"].dataset.testAsset).toBe(spriteFilePath("Jenny", "b.png"))
 
@@ -103,9 +93,6 @@ describe("sprite ids", () => {
     await advanceVn(started)
     expect(liveSprites(started.root)["Jenny"].dataset.testAsset).toBe(spriteFilePath("Jenny", "a.png"))
 
-    // Past the undeclared name. A render that throws never comes to rest, so the stop advanceVn
-    // waits for is also the proof that this one did not - which is what it did before the parser
-    // started checking the ids a script names.
     await advanceVn(started)
     expect(textBoxText(started.root)).toBe("Still here")
     expect(liveSprites(started.root)["Jenny"].dataset.testAsset).toBe(spriteFilePath("Jenny", "a.png"))

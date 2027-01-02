@@ -9,8 +9,6 @@ class Bgm extends Command {
     super(location)
   }
 
-  // A bare string is the track, looping; the map form says so with a field. Written once, so the
-  // id `apply` plays and the id `references` checks cannot come apart.
   private audioId(): string {
     return typeof this.cmd === "string" ? this.cmd : this.cmd.audio
   }
@@ -30,8 +28,6 @@ class Bgm extends Command {
     }
   }
 
-  // `stop` is how a script stops the music, not a track anything could declare - the manifest
-  // schema refuses it as an id for that reason.
   public references(): Reference[] {
     if (this.audioId() === STOP_AUDIO_ID) return []
     return [{ kind: "audio", id: this.audioId() }]

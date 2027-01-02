@@ -17,14 +17,7 @@ import {
   waitFor,
 } from "../helpers/vnHarness"
 
-// The label panel: every `label:` in the story, the line it is on, a click that takes the playhead
-// there, and the mark on the one the playhead is inside. Ticket .scratch/label-list/issues/01.
-//
-// **Where a label click lands is the replay's doing, not the panel's.** A jump replays to the target
-// and lands on the first stop at or after it (state.ts's `goToCommandByReplay`), and a label is a
-// command that does not stop - so clicking a label parks the playhead on the first text line after
-// it, which is the first line of that label's section. The assertions here pin that, since it is the
-// behaviour an author sees.
+// A label is not a stop, so clicking one parks the playhead on the first line after it.
 
 const manifest = `
 formatVersion: 1
@@ -32,8 +25,6 @@ id: label-list-panel
 title: Label List
 `
 
-// Six lines of story, three of them labels. The line numbers below are 1-based and count from the
-// first line of the script text, which is what the panel shows.
 const threeLabels = `story:
   - label: intro
   - Opening line
@@ -43,9 +34,6 @@ const threeLabels = `story:
   - Closing line
 `
 
-// A decision between the playhead and the label. A replay answers the decisions the recorded path
-// holds, and from a fresh boot it holds none, so the walk stops at the decision - short of the
-// label - which is the refusal `onJumpRefusalCallbacks` carries.
 const decisionBeforeLabel = `story:
   - Opening line
   - decision:
@@ -64,7 +52,6 @@ const labelTexts = (started: StartedEditor): [string, string][] =>
     row.querySelector(".vn-label-line")?.textContent ?? "",
   ])
 
-// The row marked as the one the playhead is inside, by label name, or null when none is.
 const currentLabel = (started: StartedEditor): string | null => {
   const row = started.labelPanelRoot.querySelector<HTMLElement>(".vn-label-row.vn-label-current")
   return row === null ? null : row.dataset.vnLabel ?? null
@@ -78,13 +65,11 @@ const labelRow = (started: StartedEditor, name: string): HTMLElement => {
 
 const clickLabel = async (started: StartedEditor, name: string): Promise<void> => {
   labelRow(started, name).click()
-  // The playhead marker is drawn in a task of its own (the editor coalesces draws per task), so the
-  // click's render has landed but the marker has not yet.
+  // The editor draws the playhead marker in a task of its own, after the click's render has landed.
   await settle()
 }
 
-// A click as the mouse makes one - press, focus change, release - where `clickLabel` above is only the
-// event at the end of it. What the editor's blur does in the middle is invisible to that one.
+// Press, focus change, release. `clickLabel` skips the editor's blur, which comes in the middle.
 const mouseLabel = async (started: StartedEditor, name: string): Promise<void> => {
   await userEvent.click(labelRow(started, name))
   await settle()
@@ -96,7 +81,6 @@ const focusScript = (started: StartedEditor): Promise<void> =>
 const list = (started: StartedEditor): HTMLElement =>
   started.labelPanelRoot.querySelector(".vn-label-list") as HTMLElement
 
-// The refusals the editor reports, null included, in the order it reports them.
 const refusals = (started: StartedEditor): (string | null)[] => {
   const heard: (string | null)[] = []
   started.editor.onJumpRefusalCallbacks.push((refusal) => heard.push(refusal))
@@ -119,12 +103,9 @@ describe("the label list", () => {
 
   it("clicking one moves the playhead, and the position marker follows", async () => {
     const started = await startEditor(manifest, threeLabels)
-    // Booted and auto-run to the first stop: the playhead is on "Opening line", line 3.
     expect(textBoxText(started.root)).toBe("Opening line")
     expect(playheadLines(started.editorRoot)).toEqual([3])
 
-    // "middle" is a label, and a label is not a place the player can park - the replay lands on the
-    // first stop at or after it, which is "Middle line", line 5.
     await clickLabel(started, "middle")
     expect(textBoxText(started.root)).toBe("Middle line")
     expect(playheadLines(started.editorRoot)).toEqual([5])
@@ -132,7 +113,6 @@ describe("the label list", () => {
 
   it("marks the label the playhead is inside, and the mark moves as the story advances", async () => {
     const started = await startEditor(manifest, threeLabels)
-    // At the first stop the playhead has passed "intro" and nothing after it.
     expect(currentLabel(started)).toBe("intro")
 
     await advanceVn(started)
@@ -143,8 +123,6 @@ describe("the label list", () => {
   })
 
   it("marks nothing before the first label", async () => {
-    // A story whose first label is deep in spends its opening before any label, which is a real
-    // state and not an error: nothing is marked until the playhead passes one.
     const started = await startEditor(
       manifest,
       `story:
@@ -180,8 +158,6 @@ describe("the label list", () => {
     )
     expect(labelRows(started)).toEqual([])
 
-    // The list is as fresh as the last parse: typing a label into the buffer changes nothing on
-    // screen until the script is reparsed.
     typeScript(
       started,
       `story:
@@ -191,8 +167,6 @@ describe("the label list", () => {
     )
     expect(labelRows(started)).toEqual([])
 
-    // The gutter click reloads the dirty buffer - the reparse an author's edit gets - and the panel
-    // redraws off the new parse.
     clickGutter(started, 2)
     await settle()
     expect(labelTexts(started)).toEqual([["intro", "line 2"]])
@@ -206,9 +180,6 @@ describe("the label list", () => {
   - Opening line
 `
     )
-    // The row's own ellipsis only works if every ancestor up to the fixed 280px column constrains
-    // the width: a flex item's automatic minimum size is its min-content width unless `min-width: 0`
-    // says otherwise, and a long name is exactly the min-content that grows the panel sideways.
     const panel = started.labelPanelRoot.querySelector<HTMLElement>(".vn-label-panel")
     expect(panel?.getBoundingClientRect().width).toBeLessThanOrEqual(280)
     const name = started.labelPanelRoot.querySelector<HTMLElement>(".vn-label-name")
@@ -221,9 +192,6 @@ describe("the label list", () => {
     started.editor.onJumpRefusalCallbacks.push((refusal) => messages.push(refusal))
     expect(textBoxText(started.root)).toBe("Opening line")
 
-    // Replay mode is the default, and the recorded path answers no decisions, so the walk stops at
-    // the decision - short of the label - and the refusal says so. The gutter marker is the same
-    // news; this is the out-loud half, which is what an author looking at the panel can see.
     await clickLabel(started, "later")
     expect(messages).toEqual([expect.stringContaining("A replay never reaches this line")])
     expect(textBoxText(started.root)).toBe("Opening line")
@@ -237,14 +205,11 @@ describe("the label list", () => {
 
     await clickLabel(started, "later")
     expect(messages).toEqual([])
-    // A direct jump lands on the first stop at or after the label, which is the line after it.
     expect(textBoxText(started.root)).toBe("After the decision")
   })
 })
 
 describe("a click on a label while the script is being edited", () => {
-  // Pressing the button takes the focus out of the editor, whose blur renders - and a browser fires no
-  // click for a button that was replaced, or pushed out from under the mouse, since the press.
   it("lands the first time, with the focus in the editor", async () => {
     const started = await startEditor(manifest, threeLabels)
     await focusScript(started)
@@ -263,8 +228,6 @@ describe("a click on a label while the script is being edited", () => {
     expect(labelTexts(started).map(([name]) => name)).toEqual(["intro", "added", "middle", "end"])
   })
 
-  // The editor never had the focus here, so nothing reparses before the click gets there. The label's
-  // old line, 4, is "Added one" in the new text.
   it("finds the label where the edited text has it, not where the last parse did", async () => {
     const started = await startEditor(manifest, threeLabels)
     typeScript(started, threeLabels.replace("  - label: middle", "  - Added one\n  - Added two\n  - label: middle"))
@@ -325,8 +288,6 @@ describe("the label list across renders", () => {
     expect(labelRow(started, "end")).toBe(end)
   })
 
-  // The loop guard fires after ten thousand frames, and rebuilding sixty rows on each of them froze
-  // the editor for over three seconds. Counted rather than timed: no frame touches a row.
   it("does not rebuild its rows on every frame of a story that loops", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined)
     const started = await startEditor(
@@ -375,7 +336,6 @@ describe("a refused replay jump", () => {
     await settle()
   }
 
-  // It used to land on "Right line", in another label's section, as though that were where "left" is.
   it("is what a label in the branch not taken gets, rather than the branch that was", async () => {
     const started = await startEditor(manifest, branches)
     const heard = refusals(started)
@@ -404,7 +364,6 @@ describe("a refused replay jump", () => {
     expect(editorTab(started.editorRoot, "script").classList).not.toContain("vn-editor-tab-warning")
   })
 
-  // One gutter slot to a line, so the refusal was drawn over the warning and has to give it back.
   it("gives back the warning its line already had", async () => {
     const started = await startEditor(manifest, decisionBeforeLabel + "  - label: later\n  - The end\n")
     const duplicate = markedLines(started.editorRoot)
@@ -422,8 +381,6 @@ describe("a refused replay jump", () => {
     expect(markedLines(started.editorRoot)).toEqual(duplicate)
   })
 
-  // Leaving the editor replays to the line the playhead was on, and here the edit has put a decision
-  // on the way there. Nobody asked to jump and the script is fine, so nothing says otherwise.
   it("is not reported for leaving the editor", async () => {
     const lines = (from: number, to: number) =>
       Array.from({ length: to - from + 1 }, (_, n) => `  - Line ${from + n}\n`).join("")
@@ -443,7 +400,6 @@ ${lines(4, 12)}`
     )
     await blurEditor(started)
 
-    // the path is cut back to the decision, and the stage is the edited story's
     expect(started.player.startingState.commands).toHaveLength(13)
     expect(heard).toEqual([])
     expect(markedLines(started.editorRoot)).toEqual([])
@@ -470,8 +426,6 @@ ${lines(4, 12)}`
   })
 })
 
-// The jump is marked where it is written, and left in the story for a replay to run into. It threw out
-// of the click, which then did nothing at all: no jump, no mark on the line, no message.
 describe("a replay that meets a jump to a label the story does not have", () => {
   const typo = `story:
   - One
@@ -508,7 +462,6 @@ describe("a replay that meets a jump to a label the story does not have", () => 
     expect(currentLabel(started)).toBe(name)
   })
 
-  // The edit's own replay threw first, so the stage was left on a line the script no longer had there.
   it("shows the edited story when the editor is left, as far as it still goes", async () => {
     const started = await startEditor(manifest, "story:\n  - One\n  - Two\n  - Three\n")
     const heard = refusals(started)

@@ -4,26 +4,21 @@
     <title>WebVn</title>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=0.5" />
-    <!-- Source Code Pro is the stage's; Source Sans 3 is the authoring chrome's, and is fetched
-         here only - src/player.html has no chrome to render in it. -->
     <link
       href="https://fonts.googleapis.com/css2?family=Source+Code+Pro&family=Source+Sans+3:wght@400;600&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
-    <!-- Two views, one page. The picker is swapped in where the session would be - opening a project
-         never reloads - so this is the seam and `hidden` is the swap. -->
+    <!-- Two views on one page: AppShell swaps them with `hidden`, so opening a project never reloads. -->
     <div id="vn-picker"></div>
     <div id="vn-session" hidden>
       <div id="vn-session-bar">
         <button id="vn-btn-back" class="vn-chrome-button" type="button">Back to projects</button>
         <span id="vn-session-title"></span>
       </div>
-      <!-- The stage and the column beside it. The session gets WIDER rather than the stage smaller:
-           the stage is a fixed 1280x720 and three sub-renderers measure it in their constructors, so
-           anything that made its size depend on a sibling would reopen the 0x0-canvas bug AppShell
-           orders its swap around. The page scrolls sideways on a narrow window instead. -->
+      <!-- The session gets wider rather than the stage smaller: the stage is a fixed 1280x720 that the
+      sub-renderers measure in their constructors. -->
       <div id="vn-session-stage">
         <div id="vn-div-container">
           <div id="vn-div">
@@ -37,18 +32,11 @@
             </div>
           </div>
         </div>
-        <!-- Two stacked panels: the asset panel takes the remaining height, and the label list
-             (.scratch/label-list/) sits under it as a fixed one. -->
         <div id="vn-session-column">
           <div id="vn-asset-panel"></div>
           <div id="vn-label-panel"></div>
         </div>
       </div>
-      <!-- What the session can do with the project that is open. "Export ZIP" names the format
-           because it sits beside a button that also emits something - a link - and "Export" alone
-           would not say which; the link button says "Copy player link" because CONTEXT.md reserves
-           *export* for the archive that carries the assets. "Publish" is the fourth: it writes the
-           published folder a reader plays, which CONTEXT.md keeps apart from the archive. -->
       <div id="vn-session-tools">
         <button id="vn-btn-fullscreen" class="vn-chrome-button" type="button">Fullscreen</button>
         <button id="vn-btn-copy-player-link" class="vn-chrome-button" type="button">Copy player link</button>

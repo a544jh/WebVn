@@ -1,32 +1,10 @@
-/* The authoring chrome's own vocabulary: the face it renders in, and the status colours it means
-   things by. Imported by src/index.ts, which is the one entry point that has any chrome at all -
-   src/playerIndex.ts is the stage and nothing else.
+/* What the picker and the editor both wear. Its --vn-editor-* tokens are kept apart from the story
+theme's --vn-*, so that swapping a theme cannot restyle the authoring chrome. */
 
-   Its own file rather than editor.css's, because the picker renders *before* any VnEditor is
-   constructed and needs both halves. The `--vn-editor-*` prefix was always naming the authoring
-   chrome rather than the editor component; the picker is what makes that visible. The names stay
-   as they are - renaming them would churn editor.css, the tests and the design for a prefix that
-   is already right in meaning. */
-
-/* Source Sans 3 is Adobe's companion to the stage's Source Code Pro, so the two agree without
-   being confusable. A linked webfont rather than `system-ui`, because the requirement is a chrome
-   that looks the same on every system, which is exactly what `system-ui` does not do. Fetched by
-   src/index.html and by nothing else.
-
-   Deliberately not in defaultTheme.css: that file is the *story's* theme, and a second theme may
-   replace all of it. Putting the chrome's face there would mean swapping themes changes the
-   editor's typeface, which is the coupling the two namespaces exist to prevent. Nothing here has
-   to exempt the stage - every element on it names `var(--vn-font)` for itself.
-
-   One declaration used once is not a token, by the rule defaultTheme.css states: a value earns one
-   by repeating or by being spelled in a layer another has to agree with, and this is neither. */
 body {
   font-family: "Source Sans 3", system-ui, sans-serif;
 }
 
-/* Form controls do not inherit the page's face - a button renders in the browser's own UI font
-   unless told otherwise - and the chrome is mostly buttons. `font-family` rather than the `font`
-   shorthand, so a control keeps the size it was given. */
 button,
 input,
 select,
@@ -34,41 +12,19 @@ textarea {
   font-family: inherit;
 }
 
-/* The authoring chrome's status colours.
-
-   These are tokens for the second reason the theme's block gives: they are spelled in another
-   layer. editor.ts paints the gutter markers from `element.style.background`, so before this block
-   the agreement between a marker and this badge was two files independently saying "orange". The
-   tab's own #eee/#fff/#ccc are left literal - used once each, and read by nothing outside
-   editor.css.
-
-   Deliberately not in defaultTheme.css: that file is the *story's* theme and a second theme should
-   be free to replace all of it without touching what the editor means by an error. */
 :root {
-  /* The chrome's own monospace, for the one thing it has to show in one: an identifier - a project
-     id, a directory name - as opposed to a name. It carries the same face as the stage's `--vn-font`
-     deliberately, and is spelled separately just as deliberately: `--vn-*` is the story's look and a
-     second theme may replace all of it, so a chrome rule reading `--vn-font` would let a theme swap
-     restyle the picker. CONTEXT.md's Token entry is the rule; this is the second namespace obeying
-     it, and the first was `--vn-editor-status-*` moving out of editor.css for the same reason. */
   --vn-editor-font-mono: "Source Code Pro", monospace;
 
   --vn-editor-status-ok: green;
   --vn-editor-status-warning: orange;
   --vn-editor-status-error: red;
-  /* The playhead. No badge state to pair with - only setPositionMarker uses it. */
   --vn-editor-marker-position: blue;
 }
 
-/* The session's own page margin, so the stage and the buffers are not flush against the window the
-   way they were when a page load was the only way in. */
 #vn-session {
   padding: 16px 40px 40px;
 }
 
-/* The way back out of a project, in the session's upper left. It lives here rather than in
-   editor.css because it is not the editor's: it is the seam between the two views, and it is on
-   screen whenever a project is open regardless of what the editor is doing. */
 #vn-session-bar {
   display: flex;
   align-items: center;
@@ -76,10 +32,6 @@ textarea {
   margin-bottom: 12px;
 }
 
-/* The stage, and the column of panels beside it.
-
-   `#vn-div-container` is `flex: none` because it is the element fullscreen scales *into* - it must
-   stay the size of the stage it holds rather than absorbing whatever the row has left over. */
 #vn-session-stage {
   display: flex;
   gap: 12px;
@@ -89,22 +41,8 @@ textarea {
   flex: none;
 }
 
-/* 280px, and the number is a decision: see `.scratch/asset-panel/spec.md`'s fifth, which is the
-   0x0-canvas hazard reached from a new direction.
-
-   **The height is the stage's, said rather than inherited, and that is the fix for a real bug.** It
-   used to rely on `align-items: stretch` to take the stage's height, which is not what stretch does:
-   a flex line's cross size is the *largest* of its items' content heights, so a column taller than
-   the scene grew the whole row instead of being bounded by it. An asset list long enough to overflow
-   therefore pushed the panel past the bottom of the scene and down the page, and the list's own
-   `overflow-y: auto` never got to do anything, because nothing above it had a height to overflow.
-   With a definite height here the panel is `flex: 1` of a known 720px and the list scrolls inside it.
-
-   720px is `#vn-div`'s height in src/domRenderer/defaultTheme.css, spelled again rather than read
-   from a token, for the reason `#vn-editor`'s `width: 1280px` below is also a literal: `--vn-*` is
-   the *stage's* namespace, and a chrome rule reading one is what lets a theme swap move the editor
-   around. The stage being a fixed 1280x720 is the same assumption three sub-renderers already make
-   in their constructors. */
+/* The definite height, the same as the stage's, is what makes the panels' lists scroll: with
+align-items: stretch alone, a long list grows the whole row instead. */
 #vn-session-column {
   width: 280px;
   height: 720px;
@@ -114,22 +52,12 @@ textarea {
   gap: 12px;
 }
 
-/* The element AssetPanel draws into, which is the host's rather than the panel's - so the two rules
-   it needs to sit in the column live here and everything the panel draws lives in assetPanel.css.
-   `min-height: 0` is what lets the list inside it scroll instead of pushing the footer off. */
 #vn-asset-panel {
   flex: 1;
   min-height: 0;
   display: flex;
 }
 
-/* The element LabelPanel draws into, under the asset panel - the column's second panel, and the
-   fixed one. **188px is the design canvas's number**, drawn the same way in all twenty editor
-   artboards, and it lands when the canvas arrived: it keeps the asset panel the 520px the canvas
-   draws out of the column's 720px (12px of gap between), and the label list scrolls inside it -
-   about five labels before the scroll, which is what the canvas drew. The 240px this replaces was
-   a judgment call taken while the canvas was unreachable. The same reasoning as the 720px above: a
-   literal, because `--vn-*` is the stage's namespace. */
 #vn-label-panel {
   flex: none;
   height: 188px;
@@ -137,31 +65,16 @@ textarea {
   display: flex;
 }
 
-/* The jump-mode radios, above the editor's tab bar. They configure how a jump lands - a label click
-   or a gutter click, both of which move the playhead in the editor below - so the strip reads as
-   the editor's own toolbar, and it sits beside the refusal message line in the tools row above:
-   the setting, the report of a refused jump, and the effect, in one strip. Aligned with the
-   editor, and a step closer to the tab bar than to the tools row. */
 #vn-jump-mode {
   width: 1280px;
   margin: 0 0 8px;
 }
 
-/* Under the stage rather than under the whole session row, which is where the design canvas puts it:
-   the buffers line up with the scene and the column stands clear of them. */
 #vn-editor {
   width: 1280px;
 }
 
-/* **One button style for the whole editor chrome**, which tranche 3 is what established. Before it
-   `#vn-btn-back` was the only one of these with any CSS at all: Fullscreen and the link button were
-   styled by nothing and rendered as browser-default buttons, and the design canvas had been drawing
-   them as chrome they never were.
-
-   `line-height: 1` is the part that is about height rather than looks. Text at its default leading is
-   about 16px tall and a 14px icon is not, so an iconless button and an icon one sit at different
-   heights however alike their borders look - which is what this row did. Hence also icons on all
-   three of the tools below, or none: one icon among three is not one style. */
+/* line-height: 1 keeps buttons with and without an icon the same height. */
 .vn-chrome-button {
   display: inline-flex;
   align-items: center;
@@ -179,16 +92,11 @@ textarea {
   background: #fff;
 }
 
-/* Greyed rather than hidden, so a gate says what it is gating. Both of these are gated on the same
-   flag - a manifest that does not parse has no id to key a save under, name an archive after, or
-   send in a link - and each carries its own `title` saying so. */
 .vn-chrome-button:disabled {
   color: #999;
   cursor: default;
 }
 
-/* What the session can do with the project that is open: show it, link to it, take a copy of it out.
-   Under the stage, because they are about the project rather than about the frame it plays in. */
 #vn-session-tools {
   display: flex;
   align-items: center;
@@ -196,15 +104,11 @@ textarea {
   margin: 12px 0;
 }
 
-/* Whatever the last of those buttons has to report. Muted and on the page's own dimgray, like the
-   session title. */
 #vn-session-tools span {
   font-size: 13px;
   color: #ddd;
 }
 
-/* Which project this is, beside the way out of it. The page is otherwise all buffers and stage, and
-   nothing on it says what is open - the picker knew and the editor did not. */
 #vn-session-title {
   font-size: 13px;
   color: #ddd;

@@ -26,7 +26,7 @@ export class DecisionRenderer {
       }
       const elems = this.root.children
       if (elems.length === 0) {
-        // nothing to animate out (e.g. the very first render) — don't wait for a transitionend that never comes
+        // Nothing to animate out, so no transitionend will ever come.
         return Promise.resolve()
       }
       const [promise, resolve] = createResolvablePromise()
@@ -45,14 +45,11 @@ export class DecisionRenderer {
 
     const elems: HTMLDivElement[] = []
     decision.forEach((item, i) => {
-      // TODO handle showIf option
       const elem = createOptionElem(i, item.title)
       elem.addEventListener("click", () => {
-        if (this.renderer.getCommittedState()?.decision === null) return // let click go through to advance() to skip exit animation
+        if (this.renderer.getCommittedState()?.decision === null) return // let the click reach advance()
         if (this.renderer.ignoreInputs) return
         this.renderer.ignoreInputs = true
-        // bug: if we get a click BEFORE next state renders, the elem goes poof on next render before animation finishes, and we get stuck
-        // solved: we set ignoreInputs to false on each render...
         elem.addEventListener("animationend", () => {
           this.renderer.makeDecision(i)
         })

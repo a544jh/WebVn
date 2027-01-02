@@ -3,12 +3,6 @@ import { AudioAssetLoaderSrc } from "../../src/assetLoaders/AudioAssetLoaderSrc"
 import { ImageAssetLoaderSrc } from "../../src/assetLoaders/ImageAssetLoaderSrc"
 import { AssetResolver } from "../../src/assetLoaders/AssetResolver"
 
-// Declaring an asset before the file exists is the normal authoring order, so the loaders have to
-// survive one. Before this, the audio loader resolved from a `canplaythrough` listener and
-// registered no `error` one, so a missing file left its promise pending forever - and every later
-// load with it, since registration is cumulative and loadAll re-walks every path it has ever seen.
-// Nothing told the author anything: the manifest parsed clean, so there was no error marker either.
-
 const MISSING_IMAGE = "/test-assets/assets/backgrounds/no-such-file.png"
 const REAL_IMAGE = "/test-assets/assets/backgrounds/a.png"
 const MISSING_AUDIO = "/test-assets/assets/audio/no-such-file.ogg"
@@ -69,11 +63,6 @@ describe("AudioAssetLoaderSrc", () => {
   })
 })
 
-// The AssetResolver seam: a path is the loader's key, and the resolver is what turns it into
-// something an element can load. These are the tests that fail if someone inlines the path back
-// into `img.src`, which is the whole reason a no-op refactor gets tests at all.
-
-// A 1x1 transparent gif, so the resolver's output can be nothing like its input.
 const DATA_URL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 
 const LOGICAL_PATH = "assets/backgrounds/somewhere-else.png"
@@ -102,8 +91,6 @@ describe("AssetResolver", () => {
     loader.registerAsset(LOGICAL_PATH)
     await loader.loadAll()
 
-    // The three render-time call sites ask by path, so a resolver whose output differs from its
-    // input must not change what the caller looks up.
     expect(loader.getAsset(LOGICAL_PATH)).not.toBe(null)
     expect(loader.getAsset(DATA_URL)).toBe(undefined)
   })
@@ -116,9 +103,6 @@ describe("AssetResolver", () => {
   })
 
   it("does not re-resolve an asset it has already loaded", async () => {
-    // What makes consulting the resolver inside loadAsset affordable: registration is cumulative
-    // and re-runs on every adopt-on-blur, so re-resolving would be N reads and N fresh object URLs
-    // per keystroke pause once the resolver is reading out of OPFS.
     const resolver = new StubResolver({ [LOGICAL_PATH]: DATA_URL })
     const loader = new ImageAssetLoaderSrc(resolver)
     loader.registerAsset(LOGICAL_PATH)

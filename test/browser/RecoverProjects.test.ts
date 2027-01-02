@@ -13,7 +13,7 @@ import {
 } from "../../src/storage/projectStore"
 import { manifestNaming } from "../helpers/testManifest"
 import { immediately, NO_DEMO } from "../helpers/picker"
-import { clearOpfsStore, storeRoot } from "../helpers/opfs"
+import { clearOpfsStore, failLookups, interceptLookups, storeRoot } from "../helpers/opfs"
 import { releaseStoredEditorLock, settle } from "../helpers/vnHarness"
 
 const SCRATCH = "test-scratch-recover"
@@ -189,6 +189,43 @@ describe("sweeping what is not a project", () => {
     await renderPicker()
 
     expect(await stillThere("half-made")).toBe(true)
+  })
+
+  it("does not sweep a project whose manifest it could not look up", async () => {
+    await createProject(FROM, { manifestText: manifestNaming(FROM), scriptText: SCRIPT })
+
+    const restore = failLookups("manifest.yaml")
+    try {
+      await renderPicker()
+    } finally {
+      restore()
+    }
+
+    expect(await stillThere(FROM)).toBe(true)
+    await renderPicker()
+    expect(rows()).toEqual([FROM])
+  })
+
+  it("does not sweep a project that another tab commits while the sweep is looking at it", async () => {
+    await halfCopied(TO)
+    const root = await storeRoot(SCRATCH)
+    let committed = false
+    // The sweep's first lookup finds no manifest, and the other tab writes it right after.
+    const restore = interceptLookups("manifest.yaml", async () => {
+      if (committed) return
+      committed = true
+      await writeFile(root, `projects/${TO}/manifest.yaml`, manifestNaming(TO))
+      throw new DOMException("Not there yet", "NotFoundError")
+    })
+    try {
+      await renderPicker()
+    } finally {
+      restore()
+    }
+
+    expect(committed).toBe(true)
+    expect(await stillThere(TO)).toBe(true)
+    expect(rows()).toEqual([TO])
   })
 })
 

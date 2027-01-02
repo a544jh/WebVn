@@ -2,7 +2,6 @@
 
 Read before changing the affected area, and fix rather than work around where you can.
 
-- **`exists()` in `opfs.ts` answers false on any error**, not only when the file is absent, and `recoverProjects.ts` deletes a directory on that answer. If looking up a manifest ever failed for another reason, the author would lose the project. Only `NotFoundError` should count as absent.
 - **A story that reaches a declared file which did not load breaks the stage.** The background, sprite and audio renderers throw, and nothing catches it: the editor reports no error and the render never finishes. Publish refuses such a folder, so this is an authoring problem.
 - **Asset panel writes are not in the `AppShell` queue**, so going back to the picker can close the session in the middle of one.
 - **`hide` with an id that is not on screen does nothing and never warns.**
@@ -22,4 +21,4 @@ Read before changing the affected area, and fix rather than work around where yo
 - **The asset panel can swallow a click.** It redraws wholesale on manifest adoption, which fires on blur, so clicking Preview while the manifest buffer is dirty and broken can replace the button mid-click. Pressing again works.
 - **An SVG renamed to lose its `.svg` in Add asset passes the probe, then will not load**, because the stored file's type comes from its name. PNG and WAV decode by content, so renaming those is harmless.
 - **CodeMirror 5 teardown is unverified.** It has no `destroy()`, and nobody has checked whether it leaves document-level handlers behind. The CodeMirror 6 migration settles it.
-- **`listProjects` treats an unreadable manifest as no project.** Chromium refuses to read a file that is being written, so a picker in one tab can briefly drop a project being stored in another. The next render has it back. The fix is to tell absent from unreadable with `exists`.
+- **`listProjects` treats an unreadable manifest as no project.** Chromium refuses to read a file that is being written, so a picker in one tab can briefly drop a project being stored in another. The next render has it back. New project asks the same list whether an id is taken, so at that moment it could write over that project. The fix is to tell absent from unreadable with `exists`.

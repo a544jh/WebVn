@@ -13,7 +13,7 @@ import {
   writeEditorState,
 } from "../../src/storage/projectStore"
 import { manifestNaming } from "../helpers/testManifest"
-import { clearOpfsStore, storeRoot } from "../helpers/opfs"
+import { clearOpfsStore, failLookups, storeRoot } from "../helpers/opfs"
 import {
   SCENE_HEIGHT,
   SCENE_WIDTH,
@@ -123,6 +123,18 @@ describe("the store's half of a rename", () => {
 
     expect(await directories()).toEqual([TO])
     await expect(readBlob(await storeRoot(SCRATCH), `projects/${TO}/assets/backgrounds/gone.png`)).rejects.toThrow()
+  })
+
+  it("keeps the source when it could not be read to copy it", async () => {
+    const restore = failLookups(FROM)
+    try {
+      await expect(renameProject(FROM, TO, manifestNaming(TO, "A Story"))).rejects.toThrow("The lookup failed")
+    } finally {
+      restore()
+    }
+
+    expect(await directories()).toEqual([FROM])
+    expect((await readProject(FROM)).scriptText).toBe(SCRIPT)
   })
 })
 

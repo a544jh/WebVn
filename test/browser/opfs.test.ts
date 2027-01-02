@@ -10,7 +10,7 @@ import {
   walk,
   WalkedFile,
 } from "../../src/storage/opfs"
-import { clearOpfs } from "../helpers/opfs"
+import { clearOpfs, failLookups } from "../helpers/opfs"
 import { writeFile } from "../../src/storage/opfs"
 
 let dir: FileSystemDirectoryHandle
@@ -64,8 +64,22 @@ describe("opfs", () => {
     await writeFile(dir, "a/b.txt", "x")
 
     expect(await exists(dir, "a/b.txt")).toBe(true)
+    expect(await exists(dir, "a")).toBe(true)
     expect(await exists(dir, "a/c.txt")).toBe(false)
     expect(await exists(dir, "nowhere/at/all.txt")).toBe(false)
+  })
+
+  it("does not call a path absent, or a tree empty, when it could not look", async () => {
+    await writeFile(dir, "a/b.txt", "x")
+
+    const restore = failLookups("a")
+    try {
+      await expect(exists(dir, "a")).rejects.toThrow("The lookup failed")
+      await expect(exists(dir, "a/b.txt")).rejects.toThrow("The lookup failed")
+      await expect(walked(dir, "a")).rejects.toThrow("The lookup failed")
+    } finally {
+      restore()
+    }
   })
 
   it("leaves nothing beside the file it wrote", async () => {

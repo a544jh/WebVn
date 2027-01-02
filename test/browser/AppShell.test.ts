@@ -310,6 +310,18 @@ describe("the open project in the URL", () => {
     expect(navigation.pushed).toEqual([])
   })
 
+  it("says so for a link that names something no directory could be called", async () => {
+    const shell = newShell("..")
+    await shell.start()
+    await waitFor("the refusal banner", () => refusalText() !== null)
+
+    expect(shell.getSession()).toBe(null)
+    expect(navigation.current()).toBe(null)
+    const lock = await takeProjectLock("..")
+    expect(lock).not.toBe(null)
+    await lock?.release()
+  })
+
   it("says so and clears the URL when the link names a project another tab holds", async () => {
     const held = await takeProjectLock(DIRECTORY)
     if (held === null) throw new Error("the lock was already held before the test started")

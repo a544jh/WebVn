@@ -38,6 +38,13 @@ const locate = async (
 
 const isNotFound = (e: unknown): boolean => e instanceof DOMException && e.name === "NotFoundError"
 
+const isTypeMismatch = (e: unknown): boolean => e instanceof DOMException && e.name === "TypeMismatchError"
+
+const nullIfNotFound = (e: unknown): null => {
+  if (isNotFound(e)) return null
+  throw e
+}
+
 export const readBlob = async (dir: FileSystemDirectoryHandle, path: string): Promise<Blob> => {
   const { parent, name } = await locate(dir, path, false)
   return (await parent.getFileHandle(name)).getFile()
@@ -46,13 +53,17 @@ export const readBlob = async (dir: FileSystemDirectoryHandle, path: string): Pr
 export const readText = async (dir: FileSystemDirectoryHandle, path: string): Promise<string> =>
   (await readBlob(dir, path)).text()
 
+// Throws when it could not look. Callers delete what is absent, so a failed lookup must never read as absent.
 export const exists = async (dir: FileSystemDirectoryHandle, path: string): Promise<boolean> => {
+  const found = await locate(dir, path, false).catch(nullIfNotFound)
+  if (found === null) return false
   try {
-    const { parent, name } = await locate(dir, path, false)
-    await parent.getFileHandle(name).catch(() => parent.getDirectoryHandle(name))
+    await found.parent.getFileHandle(found.name)
     return true
   } catch (e) {
-    return false
+    if (isTypeMismatch(e)) return true // a directory has the name
+    if (isNotFound(e)) return false
+    throw e
   }
 }
 
@@ -107,8 +118,10 @@ export const listDirectories = async (dir: FileSystemDirectoryHandle, path: stri
   return names
 }
 
+// Nothing for a tree that is not there, but throws for one it could not open: a rename deletes its source
+// after copying what this yields.
 export async function* walk(dir: FileSystemDirectoryHandle, path = ""): AsyncGenerator<WalkedFile> {
-  const start = await directoryAt(dir, path, false).catch(() => null)
+  const start = await directoryAt(dir, path, false).catch(nullIfNotFound)
   if (start === null) return
   yield* walkFrom(start, "")
 }
@@ -123,10 +136,7 @@ async function* walkFrom(dir: FileSystemDirectoryHandle, prefix: string): AsyncG
       yield* walkFrom(handle as FileSystemDirectoryHandle, path)
     } else {
       const file = handle as FileSystemFileHandle
-      const contents = await file.getFile().catch((e: unknown) => {
-        if (isNotFound(e)) return null
-        throw e
-      })
+      const contents = await file.getFile().catch(nullIfNotFound)
       if (contents === null) continue
       yield { path, handle: file, size: contents.size }
     }

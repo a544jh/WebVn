@@ -47,20 +47,28 @@ const finishInterruptedRename = async (): Promise<void> => {
   }
 }
 
-// A manifest with no script is not swept: `createProject` passes through that state.
 const sweepResidue = async (): Promise<void> => {
   for (const directory of await listProjectDirectories()) {
-    if (await isProject(directory)) continue
-
-    // A rename or import running in another tab is manifest-less until it commits, and holds this lock.
-    const lock = await takeProjectLock(directory)
-    if (lock === null) continue
     try {
-      await deleteProject(directory)
+      await sweepUnlessProject(directory)
     } catch (e) {
-      console.warn(`Could not remove ${directory}, which is not a project`, e)
-    } finally {
-      await lock.release()
+      console.warn(`Could not tell whether ${directory} is a project, or could not remove it`, e)
     }
+  }
+}
+
+// A manifest with no script is not swept: `createProject` passes through that state.
+const sweepUnlessProject = async (directory: string): Promise<void> => {
+  if (await isProject(directory)) return
+
+  // A rename or import running in another tab is manifest-less until it commits, and holds this lock.
+  const lock = await takeProjectLock(directory)
+  if (lock === null) return
+  try {
+    // Asked again, because that tab may have committed and let go of the lock since the first answer.
+    if (await isProject(directory)) return
+    await deleteProject(directory)
+  } finally {
+    await lock.release()
   }
 }

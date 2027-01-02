@@ -20,6 +20,26 @@ export const clearOpfsStore = async (name: string): Promise<FileSystemDirectoryH
 export const storeRoot = async (name: string): Promise<FileSystemDirectoryHandle> =>
   (await opfsRoot()).getDirectoryHandle(name, { create: true })
 
+// Fails every lookup of one name with an error that is not "not found", which is all a browser says when it
+// could not look. Returns the undo.
+export const failLookups = (name: string): (() => void) =>
+  interceptLookups(name, () => Promise.reject(new DOMException("The lookup failed", "InvalidStateError")))
+
+// Runs `before` ahead of every lookup of one name, file or directory. Returns the undo.
+export const interceptLookups = (name: string, before: () => Promise<void>): (() => void) => {
+  const proto = FileSystemDirectoryHandle.prototype
+  const { getFileHandle, getDirectoryHandle } = proto
+  proto.getFileHandle = async function (this: FileSystemDirectoryHandle, asked, options) {
+    if (asked === name) await before()
+    return getFileHandle.call(this, asked, options)
+  }
+  proto.getDirectoryHandle = async function (this: FileSystemDirectoryHandle, asked, options) {
+    if (asked === name) await before()
+    return getDirectoryHandle.call(this, asked, options)
+  }
+  return () => Object.assign(proto, { getFileHandle, getDirectoryHandle })
+}
+
 // Null if the read is refused, as Chromium does while a write to the file is open, so a poll can keep going.
 export const storedManifest = async (directory: string): Promise<string | null> => {
   try {

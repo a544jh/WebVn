@@ -14,7 +14,7 @@ import {
   writeProjectFile,
 } from "../../src/storage/projectStore"
 import { recoverProjects } from "../../src/storage/recoverProjects"
-import { clearOpfsStore, storeRoot } from "../helpers/opfs"
+import { clearOpfsStore, failLookups, storeRoot } from "../helpers/opfs"
 import { NO_DEMO } from "../helpers/picker"
 import { manifestNaming } from "../helpers/testManifest"
 import { settle, waitFor } from "../helpers/vnHarness"
@@ -163,6 +163,20 @@ describe("importing onto a project that is already there", () => {
 
     expect(result).toMatchObject({ kind: "refused" })
     expect(await readImported("script.yaml")).toEqual(SCRIPT)
+    await lock?.release()
+  })
+
+  it("leaves everything alone when it could not tell whether the id is taken", async () => {
+    const restore = failLookups("manifest.yaml")
+    try {
+      await expect(importArchive(await zipOf(archiveOf(IMPORTED)), neverAsked)).rejects.toThrow("The lookup failed")
+    } finally {
+      restore()
+    }
+
+    expect(await readImported("assets/audio/theme.mp3")).toEqual("old audio")
+    const lock = await takeProjectLock(IMPORTED)
+    expect(lock).not.toBe(null)
     await lock?.release()
   })
 })

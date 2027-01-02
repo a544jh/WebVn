@@ -194,19 +194,14 @@ export const importProject = async (
     return refuse(`"${directory}" is open in another tab`, "Close it there and try again.")
   }
 
-  const taken = await isProject(directory)
-  if (taken) {
-    if ("refuseTaken" in options) {
-      await lock.release()
-      return { kind: "taken", directory, title: plan.title }
-    }
-    if (!(await options.confirmOverwrite(plan))) {
-      await lock.release()
-      return { kind: "cancelled" }
-    }
-  }
-
+  let taken: boolean
   try {
+    taken = await isProject(directory)
+    if (taken) {
+      if ("refuseTaken" in options) return { kind: "taken", directory, title: plan.title }
+      if (!(await options.confirmOverwrite(plan))) return { kind: "cancelled" }
+    }
+
     await deleteProject(directory)
     // Saves left under a reused id describe another story. An overwrite drops them now; a new directory only
     // once its manifest lands, so that a failed import costs a published build's reader nothing.

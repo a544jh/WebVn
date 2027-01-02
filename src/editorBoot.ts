@@ -75,8 +75,13 @@ export const bootEditor = async (
       advice: "Close it there, or pick a different project.",
     }
   }
-  // Asked with the lock held, because a delete takes the same lock, so the answer stays true.
-  if (!(await isProject(directory))) {
+  // Asked with the lock held, because a delete takes the same lock, so the answer stays true. The directory can
+  // come from a URL, and a name OPFS does not allow makes the lookup throw.
+  const found = await isProject(directory).catch((e) => {
+    console.error(`"${directory}" could not be looked up`, e)
+    return false
+  })
+  if (!found) {
     if (held === undefined) await lock.release()
     return {
       kind: "refused",

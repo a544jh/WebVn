@@ -37,7 +37,7 @@ const makeProject = async (id: string): Promise<void> => {
   await writeFile(await storeRoot(SCRATCH), `projects/${id}/assets/backgrounds/a.png`, new Blob(["pretend-png"]))
 }
 
-// Flushed first, because listProjects reads a manifest whose write is still open as "not a project".
+// Flushed first, so the listing never races a write the storer still has open.
 const directories = async (): Promise<string[]> => {
   await shell?.getSession()?.storing.flush()
   return (await listProjects()).map((p) => p.directory).sort()

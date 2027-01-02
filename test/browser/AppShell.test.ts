@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { AppShell } from "../../src/AppShell"
 import { SCENE_HEIGHT, SCENE_WIDTH, clearSaves, releaseStoredEditorLock, settle, waitFor } from "../helpers/vnHarness"
-import { createProject } from "../../src/storage/projectStore"
+import { createProject, readEditorState } from "../../src/storage/projectStore"
 import { takeProjectLock } from "../../src/storage/projectLock"
-import { clearOpfsStore } from "../helpers/opfs"
+import { clearOpfsStore, failReads } from "../helpers/opfs"
 import { fakeNavigation, FakeNavigation } from "../helpers/navigation"
 import { NO_DEMO } from "../helpers/picker"
 
@@ -168,6 +168,28 @@ describe("swapping between the picker and a project", () => {
     expect(elements.pickerDiv.querySelector(".vn-picker-refusal")?.textContent).toContain("another tab")
     expect(shell.getSession()).toBe(null)
     await held.release()
+  })
+
+  it("puts the author back on the picker when the project cannot be read, and lets go of its lock", async () => {
+    const shell = newShell()
+    await shell.start()
+
+    const undo = failReads("manifest.yaml")
+    try {
+      pickerRows()[0].click()
+      await waitFor("the refusal banner", () => refusalText() !== null)
+    } finally {
+      undo()
+    }
+
+    expect(refusalText()).toContain("could not be read")
+    expect(elements.pickerDiv.hidden).toBe(false)
+    expect(elements.sessionDiv.hidden).toBe(true)
+    expect(navigation.pushed).toEqual([])
+    expect((await readEditorState()).lastOpened).toEqual({})
+
+    pickerRows()[0].click()
+    await waitFor("the story to be loaded", () => storyLoaded(shell))
   })
 
   it("does nothing on a Back to projects with no project open", async () => {

@@ -14,6 +14,7 @@ import {
   projectFolder,
   ProjectSummary,
   readEditorState,
+  readSummary,
 } from "../storage/projectStore"
 import { recoverProjects } from "../storage/recoverProjects"
 import { importFromUrl } from "../storage/urlImport"
@@ -229,7 +230,9 @@ export class ProjectPicker {
     if (project.title === null) {
       const problem = document.createElement("span")
       problem.classList.add("vn-picker-unparsed")
-      problem.textContent = "manifest.yaml does not parse - opens anyway, and cannot be exported until it does"
+      problem.textContent = project.unreadable
+        ? "manifest.yaml could not be read - reload the page to try again"
+        : "manifest.yaml does not parse - opens anyway, and cannot be exported until it does"
       open.appendChild(problem)
     }
 
@@ -254,8 +257,9 @@ export class ProjectPicker {
     const button = this.control(project, "upload", `Export ${project.title ?? project.directory}`)
     button.classList.add("vn-picker-export")
     button.disabled = project.id === null
+    const problem = project.unreadable ? "could not be read" : "does not parse"
     button.title = button.disabled
-      ? "manifest.yaml does not parse, so there is no id to name an archive after"
+      ? `manifest.yaml ${problem}, so there is no id to name an archive after`
       : "Export this project as a .webvn.zip"
     button.addEventListener("click", () => void this.exportRow(project), { signal: this.listeners.signal })
     return button
@@ -354,10 +358,13 @@ export class ProjectPicker {
         if (lock === null) return this.refuse(`${name} is open in another tab.`, "It was not deleted.")
         try {
           this.announcement = null
+          // Read now, because the row may have been drawn while the manifest could not be. Without an id the
+          // saves are under the directory, which is what the editor opens such a project as.
+          const { id } = await readSummary(project.directory)
           await deleteProject(project.directory)
           // An id can be reused, and the next project to claim it would inherit whatever is left behind here.
           await forgetProject(project.directory)
-          if (project.id !== null) deleteSaveData(project.id)
+          deleteSaveData(id ?? project.id ?? project.directory)
         } finally {
           await lock.release()
         }
